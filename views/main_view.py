@@ -44,8 +44,9 @@ class MainView:
         self.on_logout_callback = on_logout
 
         root.title(f"{config.APP_FULL_NAME}")
-        root.geometry(f"{LAYOUT['window_width']}x{LAYOUT['window_height']}")
+        root.resizable(True, True)
         root.minsize(LAYOUT["window_min_width"], LAYOUT["window_min_height"])
+        root.geometry(f"{LAYOUT['window_width']}x{LAYOUT['window_height']}")
         root.configure(fg_color=COLORS["background"])
 
         # Pusatkan

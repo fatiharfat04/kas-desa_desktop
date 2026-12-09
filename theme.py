@@ -75,8 +75,8 @@ COLORS = {
 LAYOUT = {
     "window_width": 1366,
     "window_height": 768,
-    "window_min_width": 1024,
-    "window_min_height": 600,
+    "window_min_width": 1366,
+    "window_min_height": 768,
     "sidebar_width": 230,
     "topbar_height": 58,
     "login_width": 460,

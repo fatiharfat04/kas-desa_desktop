@@ -75,6 +75,9 @@ Keputusan penting (lihat `docs/02-system-design.md`):
   jangan `print`.
 - UI: warna dari design tokens (hijau tua `#14532D` primer), setiap
   status selalu punya **label teks**, bukan warna saja.
+- Jendela utama boleh diperbesar/dimaksimalkan, tetapi ukuran awal di
+  `theme.LAYOUT` menjadi batas minimum agar tata letak tetap utuh.
+  Jendela login tetap berukuran tetap.
 
 ## 5. Jebakan yang Pernah Terjadi (baca dulu!)
 
