@@ -41,9 +41,9 @@ class LoginWindow:
         self.on_success = on_success
 
         root.title(f"Login — {config.APP_FULL_NAME}")
-        root.geometry(f"{LAYOUT['login_width']}x{LAYOUT['login_height']}")
         root.resizable(False, False)
         root.minsize(LAYOUT["login_width"], LAYOUT["login_height"])
+        root.geometry(f"{LAYOUT['login_width']}x{LAYOUT['login_height']}")
 
         # Pusatkan jendela
         root.update_idletasks()

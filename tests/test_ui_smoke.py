@@ -87,12 +87,17 @@ def test_main_window_builds():
 
         import customtkinter as ctk
 
+        from theme import LAYOUT
         from views.main_view import MainView
 
         app = ctk.CTk()
         app.withdraw()
         view = MainView(app, sess, on_logout=lambda: None)
         app.update_idletasks()
+        assert app.resizable() == (True, True)
+        assert (app._min_width, app._min_height) == (
+            LAYOUT["window_min_width"], LAYOUT["window_min_height"]
+        )
 
         # Navigasi ke semua halaman harus berhasil memuat
         for key in ("dashboard", "income", "expense", "category",
@@ -128,12 +133,17 @@ def test_login_window_builds():
         import customtkinter as ctk
 
         from views.login_view import LoginWindow
+        from theme import LAYOUT
 
         # 1) Mode setup — belum ada pengguna sama sekali
         app = ctk.CTk()
         app.withdraw()
         win = LoginWindow(app, on_success=lambda _s: None)
         app.update_idletasks()
+        assert app.resizable() == (False, False)
+        assert (app._min_width, app._min_height) == (
+            LAYOUT["login_width"], LAYOUT["login_height"]
+        )
         assert win.setup_mode is True
         assert win.entry_username.winfo_exists()
         app.destroy()
