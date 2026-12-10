@@ -73,6 +73,7 @@ class MainView:
             self.root, self.session,
             on_navigate=self.navigate,
             on_logout=self.handle_logout,
+            on_change_password=self._change_password,
             on_gated=self._on_gated_menu,
         )
         self.sidebar.pack(side="left", fill="y")
@@ -82,10 +83,7 @@ class MainView:
                              corner_radius=0)
         right.pack(side="right", fill="both", expand=True)
 
-        self.topbar = Topbar(
-            right, self.session, on_change_password=self._change_password,
-            on_logout=self.handle_logout,
-        )
+        self.topbar = Topbar(right)
         self.topbar.pack(fill="x")
 
         # Area konten
