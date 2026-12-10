@@ -31,10 +31,13 @@ def env(tmp_path, monkeypatch):
     )
     admin = auth_service.login("admin", "Admin1234!")
 
-    # Saldo awal agar tes pengeluaran tidak ditolak (saldo default 0)
+    # Gerbang onboarding: data desa + saldo awal harus lengkap agar
+    # fitur Pemasukan & Pengeluaran aktif (lihat services/settings_service).
     from services import settings_service
 
-    settings_service.update_settings(admin, starting_balance=1_000_000)
+    settings_service.update_settings(
+        admin, village_name="Desa Uji", starting_balance=1_000_000
+    )
     yield {"admin": admin}
 
     clear_session()

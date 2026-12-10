@@ -32,6 +32,49 @@ class SettingsData:
     starting_balance: int
 
 
+# --------------------------------------------------------------------------- #
+# Gerbang onboarding (user baru)
+# --------------------------------------------------------------------------- #
+
+#: Pesan peringatan selama data desa & saldo awal belum lengkap.
+ONBOARDING_HINT = (
+    "Data desa belum lengkap. Lengkapi nama desa dan masukkan saldo awal "
+    "pada menu Pengaturan Desa terlebih dahulu."
+)
+
+#: Kondisi baris village_settings bila belum pernah diisi (seed default).
+_DEFAULT_VILLAGE_NAME = ""
+_DEFAULT_STARTING_BALANCE = 0
+
+
+def missing_setup_items() -> list[str]:
+    """Daftar bagian onboarding yang belum diisi, mis. ['nama desa'].
+
+    Predikat tingkat sistem (tanpa sesi/permission): hanya membaca satu
+    baris `village_settings` id=1 yang memang dimiliki aplikasi, bukan
+    data pribadi pengguna. Dipakai UI untuk menonaktifkan menu
+    Pemasukan & Pengeluaran sampai admin melengkapinya.
+    """
+    with session_scope() as db:
+        row = db.get(VillageSettings, 1)
+
+    missing: list[str] = []
+    if row is None or not (row.village_name or "").strip():
+        missing.append("nama desa")
+    if row is None or (row.starting_balance or 0) <= _DEFAULT_STARTING_BALANCE:
+        missing.append("saldo awal")
+    return missing
+
+
+def is_onboarding_complete() -> bool:
+    """True bila data desa + saldo awal sudah lengkap.
+
+    Selama False, fitur Pemasukan & Pengeluaran dinonaktifkan di UI dan
+    `transaction_service.create_transaction` menolak pembuatan transaksi.
+    """
+    return not missing_setup_items()
+
+
 def _require_manage(sess: AuthSession | None) -> AuthSession:
     sess = sess or require_session()
     perms.require(sess, perms.PERM_SETTINGS_MANAGE)

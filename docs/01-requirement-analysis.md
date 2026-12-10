@@ -170,6 +170,7 @@ bukan hanya dengan menyembunyikan tombol di UI.
 | FR-B10 | Sistem harus menyediakan pencarian, filter tanggal, filter kategori, dan sorting. |
 | FR-B11 | Transaksi harus dapat diedit atau dihapus/dibatalkan (void) sesuai kebijakan histori. |
 | FR-B12 | Input harus aman dari SQL injection (parameterized query/ORM). |
+| FR-B13 | **Gerbang onboarding:** selama nama desa belum diisi atau saldo awal masih 0, fitur pemasukan & pengeluaran dinonaktifkan (menu meredup + notif peringatan) dan pembuatan transaksi ditolak di service layer; otomatis aktif kembali setelah data desa + saldo awal lengkap. |
 
 ### FR-C — Kategori
 

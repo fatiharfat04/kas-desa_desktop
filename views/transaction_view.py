@@ -8,6 +8,7 @@ batalkan (void), restore, hapus fisik (Admin, hanya VOID), pagination.
 from __future__ import annotations
 
 import datetime as dt
+from typing import Callable
 
 import customtkinter as ctk
 
@@ -19,7 +20,7 @@ from components.notification import show_toast
 from core.auth import Session
 from core.exceptions import AppError
 from core.logging_config import get_logger
-from services import category_service, transaction_service
+from services import category_service, settings_service, transaction_service
 from utils.currency import format_rupiah, parse_rupiah
 from utils.date_format import format_date, parse_date
 
@@ -36,11 +37,14 @@ SOURCE_LABEL = {
 
 class TransactionPage(ctk.CTkFrame):
     def __init__(self, parent, session: Session, transaction_type: str,
+                 on_navigate: Callable[[str], None] | None = None,
                  **kwargs):
         super().__init__(parent, fg_color="#F8FAFC", **kwargs)
         self.session = session
         self.tx_type = transaction_type
         self.label = TYPE_LABEL[transaction_type]
+        self.on_navigate = on_navigate
+        self._gated = False
 
         self._filters = {
             "search": "", "start": None, "end": None,
@@ -65,7 +69,7 @@ class TransactionPage(ctk.CTkFrame):
             font=ctk.CTkFont(size=16, weight="bold"), text_color="#1E293B",
         ).pack(side="left")
 
-        ctk.CTkButton(
+        self.btn_add = ctk.CTkButton(
             header,
             text=f"+ Tambah {self.label}",
             width=170, height=36,
@@ -73,14 +77,50 @@ class TransactionPage(ctk.CTkFrame):
             hover_color="#15803D" if self.tx_type == "INCOME" else "#B91C1C",
             font=ctk.CTkFont(size=13, weight="bold"),
             command=self._on_add,
-        ).pack(side="right")
+        )
+        self.btn_add.pack(side="right")
+
+        # Gerbang onboarding — peringatan bila data desa/saldo awal belum
+        # lengkap (fitur dinonaktifkan; tombol terkunci).
+        self.gate_banner = ctk.CTkFrame(
+            self, fg_color="#FFFBEB", corner_radius=10,
+            border_width=1, border_color="#D4A017",
+        )
+        gate_row = ctk.CTkFrame(self.gate_banner, fg_color="transparent")
+        gate_row.pack(fill="x", padx=14, pady=(10, 10))
+        ctk.CTkLabel(
+            gate_row, text="⚠",
+            font=ctk.CTkFont(size=20), text_color="#B8860B",
+        ).pack(side="left", padx=(0, 10))
+        gate_text = ctk.CTkFrame(gate_row, fg_color="transparent")
+        gate_text.pack(side="left", fill="x", expand=True)
+        ctk.CTkLabel(
+            gate_text,
+            text=f"Fitur {self.label} belum aktif",
+            font=ctk.CTkFont(size=13, weight="bold"),
+            text_color="#92400E", anchor="w",
+        ).pack(fill="x")
+        self.gate_detail = ctk.CTkLabel(
+            gate_text, text="",
+            font=ctk.CTkFont(size=12), text_color="#B45309",
+            anchor="w", justify="left", wraplength=700,
+        )
+        self.gate_detail.pack(fill="x", pady=(2, 0))
+        if self.on_navigate is not None:
+            ctk.CTkButton(
+                gate_row, text="Buka Pengaturan Desa", width=175, height=34,
+                fg_color="#D4A017", hover_color="#B8860B",
+                font=ctk.CTkFont(size=13, weight="bold"),
+                command=lambda: self.on_navigate("settings"),
+            ).pack(side="right")
 
         # Filter bar — grid 2 baris agar tidak tumpah saat jendela sempit
-        filt = ctk.CTkFrame(self, fg_color="#FFFFFF", corner_radius=10,
-                            border_width=1, border_color="#E2E8F0")
-        filt.pack(fill="x", padx=24, pady=(0, 10))
+        self.filter_panel = ctk.CTkFrame(
+            self, fg_color="#FFFFFF", corner_radius=10,
+            border_width=1, border_color="#E2E8F0")
+        self.filter_panel.pack(fill="x", padx=24, pady=(0, 10))
 
-        inner = ctk.CTkFrame(filt, fg_color="transparent")
+        inner = ctk.CTkFrame(self.filter_panel, fg_color="transparent")
         inner.pack(fill="x", padx=14, pady=10)
         inner.grid_columnconfigure(0, weight=1)  # kolom "Cari" melebar
         inner.grid_columnconfigure(1, weight=1)  # kolom "Kategori" melebar
@@ -243,12 +283,50 @@ class TransactionPage(ctk.CTkFrame):
         self.btn_next.pack(side="left")
 
         self._rows_cache: list = []
+        self._refresh_gate_state()
+
+    # ------------------------------------------------------------------ #
+    # Gerbang onboarding
+    # ------------------------------------------------------------------ #
+
+    def _refresh_gate_state(self) -> None:
+        """Tampilkan/sembunyikan peringatan & kunci aksi sesuai gerbang."""
+        missing = settings_service.missing_setup_items()
+        self._gated = bool(missing)
+
+        if self._gated:
+            detail = settings_service.ONBOARDING_HINT
+            if missing:
+                detail += f"  (belum diisi: {', '.join(missing)})"
+            self.gate_detail.configure(text=detail)
+            # `before=` menjaga posisi tepat di bawah header
+            self.gate_banner.pack(
+                fill="x", padx=24, pady=(0, 10),
+                before=self.filter_panel,
+            )
+            self.btn_add.configure(
+                state="disabled",
+                fg_color="#94A3B8", hover_color="#94A3B8",
+                text_color="#F1F5F9",
+            )
+        else:
+            self.gate_banner.pack_forget()
+            self.btn_add.configure(
+                state="normal",
+                fg_color=("#16A34A" if self.tx_type == "INCOME" else "#DC2626"),
+                hover_color=("#15803D" if self.tx_type == "INCOME"
+                             else "#B91C1C"),
+                text_color="#FFFFFF",
+            )
+
+        self._update_action_buttons()
 
     # ------------------------------------------------------------------ #
     # Data
     # ------------------------------------------------------------------ #
 
     def refresh(self) -> None:
+        self._refresh_gate_state()
         self._load_categories()
         self._load_table()
 
@@ -399,7 +477,7 @@ class TransactionPage(ctk.CTkFrame):
 
     def _update_action_buttons(self) -> None:
         tx = self._selected_tx()
-        if tx is None:
+        if tx is None or self._gated:
             for b in (self.btn_edit, self.btn_void,
                       self.btn_restore, self.btn_delete):
                 b.configure(state="disabled")
@@ -461,6 +539,9 @@ class TransactionPage(ctk.CTkFrame):
         ]
 
     def _on_add(self) -> None:
+        if self._gated:
+            show_toast(self, settings_service.ONBOARDING_HINT, "warning")
+            return
         dlg = FormDialog(
             self.winfo_toplevel(),
             title=f"Tambah {self.label}",

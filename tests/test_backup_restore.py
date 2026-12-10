@@ -22,13 +22,17 @@ def env(tmp_path, monkeypatch):
     initialization.initialize_database(tmp_path / "test.db")
 
     from core.auth import clear_session
-    from services import auth_service
+    from services import auth_service, settings_service
 
     auth_service.create_first_admin("admin", "Administrator", "Admin1234!")
     auth_service.create_user(
         "bendahara1", "Bendahara Satu", "Password1!", "Bendahara"
     )
     admin = auth_service.login("admin", "Admin1234!")
+    # Lengkapi data desa + saldo awal agar gerbang onboarding terbuka
+    settings_service.update_settings(
+        admin, village_name="Desa Uji", starting_balance=1_000_000
+    )
     yield {"admin": admin, "tmp": tmp_path}
 
     clear_session()

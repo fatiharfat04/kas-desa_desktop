@@ -4,6 +4,48 @@ Seluruh perubahan signifikan pada **Sistem Informasi Keuangan Kas Desa**.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/) (versi
 semantik longgar).
 
+## [1.0.2] — 2026-12-10
+
+### Ditambahkan (gerbang onboarding user baru)
+
+Saat aplikasi dipakai pertama kali (data desa & saldo awal masih default),
+fitur **Pemasukan & Pengeluaran dinonaktifkan** sampai admin melengkapinya.
+
+- **Kriteria lengkap:** nama desa terisi **dan** saldo awal > 0
+  (`settings_service.is_onboarding_complete()` / `missing_setup_items()`).
+- **Enforcement berlapis:**
+  - *Service layer* — `transaction_service.create_transaction` menolak dengan
+    `BusinessRuleError` berisi pesan ramah (bukan pesan generik).
+  - *UI* — menu sidebar Pemasukan/Pengeluaran meredup; klik memunculkan toast
+    peringatan lalu mengarahkan ke halaman **Pengaturan Desa**.
+  - *Halaman transaksi* — banner kuning "Fitur … belum aktif" + daftar komponen
+    yang kurang + tombol "Buka Pengaturan Desa"; tombol **Tambah** menjadi
+    abu-abu nonaktif dan seluruh tombol aksi ikut terkunci.
+- **Aktif otomatis kembali** setelah pengaturan/saldo awal disimpan
+  (`MainView.refresh_gate()`): menu kembali terang, banner hilang, dan toast
+  sukses "Data desa lengkap — fitur Pemasukan & Pengeluaran aktif".
+- Halaman transaksi tetap bisa dibangun/dinavigasi saat gerbang aktif
+  (kontrak tes tidak berubah); membaca data tidak ikut terkunci.
+
+### Diperbaiki
+
+- `BusinessRuleError("pesan spesifik")` tidak pernah tampil di UI —
+  `user_message` selalu jatuh ke pesan generik kelas. Kini kelas punya
+  `__init__` seperti `ValidationError` (pesan spesifik disalin ke
+  `user_message`). Pesan ramah yang selama ini tersembunyi di
+  `user_service`/`category_service`/`transaction_service` ikut tampil.
+
+### Pengujian
+
+- **110 tes lulus** (104 + 6 tes baru `tests/test_onboarding_gate.py`).
+- Fixture tes transaksi/saldo/backup kini melengkapi `village_name` +
+  `starting_balance`; skenario penerimaan menyelesaikan pengaturan sebelum
+  transaksi pertama.
+- Screenshot mode gerbang: `_shots/income_gate_…`, `expense_gate_…`,
+  `settings_gate_…` (lewat `_ui_shot.py <halaman> 1366 768 gate`).
+
+---
+
 ## [1.0.1] — 2026-12-08
 
 ### Diubah (refactor UI mengikuti acuan `contoh-aplikasi`)

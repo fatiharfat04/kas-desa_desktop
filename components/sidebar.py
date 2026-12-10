@@ -35,6 +35,11 @@ MENU_ITEMS = [
 
 LOGOUT_ICON = "⏻"
 
+# Menu yang dinonaktifkan sementara selama gerbang onboarding aktif
+# (data desa + saldo awal belum lengkap). Klik tetap bisa menerima notif
+# peringatan — lihat Sidebar._navigate / on_gated.
+GATED_MENU_KEYS = ("income", "expense")
+
 
 class Sidebar(ctk.CTkFrame):
     def __init__(
@@ -44,6 +49,7 @@ class Sidebar(ctk.CTkFrame):
         on_navigate: Callable[[str], None],
         on_logout: Callable[[], None],
         subtitle: str | None = None,
+        on_gated: Callable[[str], None] | None = None,
         **kwargs,
     ):
         super().__init__(
@@ -57,8 +63,10 @@ class Sidebar(ctk.CTkFrame):
         self.session = session
         self.on_navigate = on_navigate
         self.on_logout = on_logout
+        self.on_gated = on_gated
         self._buttons: dict[str, ctk.CTkButton] = {}
         self._active_key: str | None = None
+        self._gated = False
         self._subtitle = subtitle or self._default_subtitle()
         self._build()
 
@@ -165,14 +173,40 @@ class Sidebar(ctk.CTkFrame):
     # ------------------------------------------------------------------ #
 
     def _navigate(self, key: str) -> None:
+        # Gerbang onboarding: Pemasukan & Pengeluaran nonaktif sampai
+        # data desa + saldo awal lengkap → notif peringatan + ke Pengaturan.
+        if self._gated and key in GATED_MENU_KEYS:
+            if self.on_gated is not None:
+                self.on_gated(key)
+            else:  # fallback tanpa callback (mis. pemakaian mandiri)
+                self.set_active("settings")
+                self.on_navigate("settings")
+            return
         self.set_active(key)
         self.on_navigate(key)
 
-    def set_active(self, key: str) -> None:
-        """Tandai menu aktif (bg hijau tua + teks putih tebal)."""
-        self._active_key = key
+    def set_gated(self, gated: bool) -> None:
+        """Redupkan menu Pemasukan & Pengeluaran selama onboarding."""
+        gated = bool(gated)
+        if gated == self._gated:
+            return
+        self._gated = gated
+        self._style_buttons()
+
+    @property
+    def gated(self) -> bool:
+        return self._gated
+
+    def _style_buttons(self) -> None:
+        """Warna menu: aktif (hijau tua), gerbang (redup), sisanya normal."""
         for k, btn in self._buttons.items():
-            if k == key:
+            if self._gated and k in GATED_MENU_KEYS:
+                btn.configure(
+                    fg_color="transparent",
+                    text_color=COLORS["text_muted"],
+                    font=FONTS["body"],
+                )
+            elif k == self._active_key:
                 btn.configure(
                     fg_color=COLORS["primary_active"],
                     text_color=COLORS["white"],
@@ -184,3 +218,8 @@ class Sidebar(ctk.CTkFrame):
                     text_color="#E2E8F0",
                     font=FONTS["body"],
                 )
+
+    def set_active(self, key: str) -> None:
+        """Tandai menu aktif (bg hijau tua + teks putih tebal)."""
+        self._active_key = key
+        self._style_buttons()

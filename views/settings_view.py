@@ -7,6 +7,8 @@ Perubahan tercatat di audit log.
 
 from __future__ import annotations
 
+from typing import Callable
+
 import customtkinter as ctk
 
 from components.form_dialog import FormDialog
@@ -22,13 +24,25 @@ logger = get_logger("settings_view")
 
 
 class SettingsView(ctk.CTkFrame):
-    def __init__(self, parent, session: Session, **kwargs):
+    def __init__(self, parent, session: Session, *,
+                 on_settings_changed: Callable[[], None] | None = None,
+                 **kwargs):
         super().__init__(parent, fg_color="#F8FAFC", **kwargs)
         self.session = session
+        self.on_settings_changed = on_settings_changed
         self.can_edit = perms.has_permission(
             session, perms.PERM_SETTINGS_MANAGE
         )
         self._build()
+
+    def _notify_changed(self) -> None:
+        """Beri tahu MainView agar gerbang onboarding dihitung ulang."""
+        if self.on_settings_changed is None:
+            return
+        try:
+            self.on_settings_changed()
+        except Exception:
+            logger.exception("Gagal memberi tahu perubahan pengaturan")
 
     def _build(self) -> None:
         header = ctk.CTkFrame(self, fg_color="transparent")
@@ -170,5 +184,6 @@ class SettingsView(ctk.CTkFrame):
             show_toast(self, "Pengaturan disimpan dan tercatat di audit log",
                        "success")
             self.refresh()
+            self._notify_changed()
         except AppError as exc:
             show_toast(self, exc.user_message, "error")

@@ -9,6 +9,7 @@ Pengubahan saldo awal khusus Admin (audit log).
 from __future__ import annotations
 
 import datetime as dt
+from typing import Callable
 
 import customtkinter as ctk
 
@@ -29,11 +30,23 @@ logger = get_logger("balance_view")
 
 
 class BalanceView(ctk.CTkFrame):
-    def __init__(self, parent, session: Session, **kwargs):
+    def __init__(self, parent, session: Session, *,
+                 on_settings_changed: Callable[[], None] | None = None,
+                 **kwargs):
         super().__init__(parent, fg_color="#F8FAFC", **kwargs)
         self.session = session
+        self.on_settings_changed = on_settings_changed
         self._range: tuple[dt.date | None, dt.date | None] = (None, None)
         self._build()
+
+    def _notify_changed(self) -> None:
+        """Beri tahu MainView agar gerbang onboarding dihitung ulang."""
+        if self.on_settings_changed is None:
+            return
+        try:
+            self.on_settings_changed()
+        except Exception:
+            logger.exception("Gagal memberi tahu perubahan saldo awal")
 
     def _build(self) -> None:
         # Header: judul + aksi (filter di panel sendiri)
@@ -251,5 +264,6 @@ class BalanceView(ctk.CTkFrame):
             show_toast(self, "Saldo awal diperbarui dan tercatat di audit log",
                        "success")
             self.refresh()
+            self._notify_changed()
         except AppError as exc:
             show_toast(self, exc.user_message, "error")

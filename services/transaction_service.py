@@ -34,6 +34,7 @@ from core.validators import (
     validate_transaction_date,
 )
 from database.connection import session_scope
+from services import settings_service
 from database.models import (
     TX_ACTIVE,
     TX_EXPENSE,
@@ -212,6 +213,12 @@ def create_transaction(
 ) -> Transaction:
     """Buat transaksi baru (atomik + audit)."""
     actor = _require(sess, perms.PERM_TRANSACTION_CREATE)
+
+    # Gerbang onboarding: user baru harus melengkapi data desa + saldo awal
+    # sebelum fitur Pemasukan & Pengeluaran dapat dipakai.
+    if not settings_service.is_onboarding_complete():
+        raise BusinessRuleError(settings_service.ONBOARDING_HINT)
+
     data = _validate_input(values, transaction_type)
 
     with session_scope() as db:

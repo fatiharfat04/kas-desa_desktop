@@ -4,8 +4,8 @@ Dokumen pelacak progres pengerjaan **Master Prompt End-to-End** (`Master_Prompt_
 
 - **Lokasi proyek:** `C:\laragon\www\desktop-kas-desa`
 - **Python:** 3.12.4 (`.venv` lokal) — master prompt mensyaratkan 3.11+
-- **Status total:** ✅ Selesai (Phase 1–12, 104 tes lulus, build executable teruji, refactor UI mengikuti acuan `contoh-aplikasi`)
-- **Terakhir diperbarui:** 08/12/2026 — Refactor UI mengikuti `contoh-aplikasi` selesai (104 tes + smoke test lulus, 12 screenshot final)
+- **Status total:** ✅ Selesai (Phase 1–12, 110 tes lulus, build executable teruji, refactor UI mengikuti acuan `contoh-aplikasi`, gerbang onboarding)
+- **Terakhir diperbarui:** 10/12/2026 — Gerbang onboarding: Pemasukan & Pengeluaran terkunci sampai data desa + saldo awal lengkap (110 tes + smoke test lulus)
 
 ## Ringkasan Fase
 
@@ -24,6 +24,7 @@ Dokumen pelacak progres pengerjaan **Master Prompt End-to-End** (`Master_Prompt_
 | 11 | Backup, Restore, Security & Error Handling | ✅ Selesai | `test_backup_restore.py`; restore + safety net teruji |
 | 12 | QA, Deployment & Documentation | ✅ Selesai | 14 skenario penerimaan + build `KasDesa.exe` teruji + 6 dokumen |
 | — | Refactor UI mengikuti `contoh-aplikasi` | ✅ Selesai | `theme.py` + 10 halaman & 2 layar login disamakan dengan acuan; 104 tes lulus |
+| — | Gerbang onboarding (fitur transaksi terkunci) | ✅ Selesai | Pemasukan & Pengeluaran nonaktif sampai data desa + saldo awal lengkap; 110 tes lulus |
 
 ---
 
@@ -234,6 +235,21 @@ Dokumen pelacak progres pengerjaan **Master Prompt End-to-End** (`Master_Prompt_
 
 ---
 
+### Gerbang Onboarding — Pemasukan & Pengeluaran Terkunci ✅
+
+1. **Tujuan fase:** Ralat pengguna — *"ketika user baru pertama kali memakai aplikasi ini, maka disable-kan fitur pengeluaran dan pemasukan, dengan notif peringatan agar user melengkapi data desa terlebih dahulu dan memasukkan saldo awal. Jika user telah melengkapi data desa dan saldo awal, maka aktifkan fitur pengeluaran dan pemasukan."*
+2. **Keputusan teknis:** Kriteria "lengkap" = `village_name` terisi (non-kosong) **DAN** `starting_balance > 0` — keduanya adalah nilai awal seed (`""` / `0`), sehingga DB baru selalu dianggap belum lengkap, sedangkan data lama (sudah terisi) tidak pernah terkunci. Enforcement **berlapis**: service layer menolak (`BusinessRuleError`) dan UI menonaktifkan menu + menampilkan peringatan; halaman transaksi tetap bisa *dibangun* saat navigasi programatik (kontrak tes tidak boleh rusak). `BusinessRuleError` diberi `__init__` seperti `ValidationError` supaya pesan spesifik tampil di toast (selama ini `user_message` selalu jatuh ke pesan generik kelas).
+3. **File yang diubah:** `services/settings_service.py` (baru: `ONBOARDING_HINT`, `missing_setup_items()`, `is_onboarding_complete()`), `services/transaction_service.py` (cek gerbang di `create_transaction`), `core/exceptions.py` (`BusinessRuleError.__init__`), `components/sidebar.py` (`GATED_MENU_KEYS`, `set_gated()`, `_style_buttons()`, callback `on_gated`), `views/main_view.py` (`_on_gated_menu()`, `refresh_gate()`, wiring callback), `views/transaction_view.py` (banner peringatan + kunci tombol aksi), `views/settings_view.py` & `views/balance_view.py` (callback `on_settings_changed` setelah simpan), `_ui_shot.py` (mode `gate`), `tests/*` (fixture melengkapi data desa), `tests/test_onboarding_gate.py` (baru, 6 tes).
+4. **Implementasi:** (a) `settings_service.is_onboarding_complete()` = `nama desa terisi` ∧ `saldo awal > 0`; (b) `create_transaction` melempar `BusinessRuleError(ONBOARDING_HINT)` sebelum validasi; (c) sidebar meredupkan menu Pemasukan/Pengeluaran (`set_gated`) dan kliknya memicu toast `warning` lalu diarahkan ke halaman Pengaturan Desa; (d) halaman Pemasukan/Pengeluaran menampilkan banner kuning "Fitur … belum aktif" + daftar komponen yang kurang + tombol "Buka Pengaturan Desa", tombol **Tambah** jadi abu-abu `disabled`, dan seluruh tombol aksi ikut terkunci; (e) setelah pengaturan/saldo awal disimpan, `refresh_gate()` menghitung ulang → menu aktif kembali + toast sukses "Data desa lengkap — fitur Pemasukan & Pengeluaran aktif."
+5. **Perintah:** `.venv\Scripts\python.exe -m pytest tests -q` · `.venv\Scripts\python.exe main.py --smoke-test` · `.venv\Scripts\python.exe _ui_shot.py <halaman> 1366 768 gate` (screenshot mode gerbang, DB sementara) · `pyinstaller --noconfirm KasDesa.spec`.
+6. **Hasil pengujian aktual:** **110 passed** (104 lama + 6 baru); smoke test **39 modul OK**; rebuild `dist\KasDesa\KasDesa.exe` → `--smoke-test` **exit 0**.
+7. **Masalah:** (a) fixture tes hanya mengisi `starting_balance` → gerbang mengunci hampir semua tes transaksi; (b) skenario penerimaan membuat transaksi **sebelum** pengaturan diisi (baris 78 vs 92) — urutan langkah bertabrakan dengan aturan baru; (c) banner peringatan terpakai **setelah** seluruh widget dibangun sehingga muncul di bawah halaman, bukan di bawah header; (d) tombol **Tambah** `state="disabled"` tetap terlihat hijau/merah segar (CTkButton tidak mengaburkan latar) sehingga pengguna tak bisa melihat bahwa fitur mati; (e) `BusinessRuleError("pesan spesifik")` tidak pernah tampil — `user_message` tetap pesan generik kelas.
+8. **Perbaikan:** (a) fixture `test_transactions`/`test_balance_reports`/`test_backup_restore` mengisi `village_name="Desa Uji"`; (b) skenario penerimaan menyelesaikan data desa + saldo awal tepat setelah login Bendahara (sebelum transaksi pertama) + asersi `is_onboarding_complete()`; (c) banner dipasang dengan `pack(..., before=self.filter_panel)` agar selalu di bawah header; (d) tombol Tambah diberi `fg_color="#94A3B8"` saat terkunci dan dikembalikan ke warna aslinya saat aktif; (e) `BusinessRuleError.__init__` menyalin pesan ke `user_message`.
+9. **Acceptance criteria:** **LULUS** — DB baru → menu Pemasukan/Pengeluaran meredup, klik → notif peringatan + halaman Pengaturan, `create_transaction` ditolak pesan ramah; setelah nama desa + saldo awal terisi → menu aktif, banner hilang, tombol Tambah normal, transaksi bisa dibuat; data lama yang sudah lengkap tidak terkunci; 110 tes + smoke test lulus; 3 screenshot mode gerbang (`income_gate`, `expense_gate`, `settings_gate`) terverifikasi visual.
+10. **Langkah berikutnya:** demo gerbang ke pengguna (DB produksi `Umbulharjo` sudah lengkap → tidak terpengaruh); bila ada permintaan lain, iterasi lagi.
+
+---
+
 ## Masalah & Perbaikan
 
 | # | Fase | Masalah | Perbaikan |
@@ -259,6 +275,9 @@ Dokumen pelacak progres pengerjaan **Master Prompt End-to-End** (`Master_Prompt_
 | 19 | Refactor | Cache `CTkImage` lintas root Tk → `TclError: image "pyimageN" doesn't exist` (lolos tes unit, muncul saat tes GUI membangun jendela login) | Cache hanya citra PIL; `CTkImage` dibuat segar per pemakaian |
 | 20 | Refactor | Kartu login terpotong di mode "Buat Admin Awal" (4 field) & menyisakan ruang mati besar di mode normal | Jendela `460×720`, kartu dipusatkan vertikal, label error hanya dipasang saat ada pesan |
 | 21 | Refactor | Combo laporan melebar (`sticky="ew"` + `width` tak berpengaruh) & warna biru `#0EA5E9` di luar palet | `sticky="w"` tanpa `width`; biru → slate netral `#475569` |
+| 22 | Gerbang | Fixture tes hanya mengisi `starting_balance` → gerbang onboarding mengunci hampir semua tes transaksi | Fixture `test_transactions`/`test_balance_reports`/`test_backup_restore` juga mengisi `village_name` |
+| 23 | Gerbang | Skenario penerimaan membuat transaksi sebelum pengaturan desa diisi | Langkah pelengkapan data desa + saldo awal dipindah ke awal (setelah login Bendahara) + asersi gerbang |
+| 24 | Gerbang | Banner peringatan terpasang setelah seluruh widget → muncul di bawah halaman; tombol **Tambah** tetap terlihat aktif saat `state="disabled"`; pesan spesifik `BusinessRuleError` tidak tampil di toast | `pack(before=self.filter_panel)`; warna tombol diganti `#94A3B8` saat terkunci; `BusinessRuleError.__init__` menyalin pesan ke `user_message` |
 
 ## Checklist Definition of Done
 
@@ -273,13 +292,16 @@ Dokumen pelacak progres pengerjaan **Master Prompt End-to-End** (`Master_Prompt_
 - [x] Laporan PDF & Excel
 - [x] Manajemen pengguna, audit log, pengaturan desa
 - [x] Backup/restore teruji
-- [x] Unit & integration tests lulus (**104 passed**)
+- [x] Unit & integration tests lulus (**110 passed**)
 - [x] Skenario GUI diuji (otomatis: smoke test + acceptance per role)
 - [x] Dokumentasi tersedia (README + 5 dokumen `docs/` + CHANGELOG)
 - [x] Build executable diuji (`--smoke-test` exit 0 + startup GUI stabil)
 - [x] Tidak ada placeholder
 - [x] Refactor UI mengikuti acuan `contoh-aplikasi` (104 tes + smoke test
       39 modul + 12 screenshot final terverifikasi)
+- [x] Gerbang onboarding: Pemasukan & Pengeluaran terkunci sampai data
+      desa + saldo awal lengkap, lalu aktif kembali (110 tes + smoke test
+      39 modul + 3 screenshot mode gerbang)
 
 > **Catatan jujur:** sebagian besar uji GUI dilakukan otomatis (smoke
 > test + acceptance per role). Uji interaktif pertama di mesin ini

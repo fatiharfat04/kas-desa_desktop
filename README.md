@@ -30,6 +30,8 @@ audit log, dan backup/restore.
 - Dashboard dengan grafik dan filter periode
 - Laporan + ekspor PDF & Excel
 - Manajemen pengguna, audit log, pengaturan desa
+- **Gerbang onboarding** — Pemasukan & Pengeluaran terkunci (menu meredup +
+  peringatan) sampai nama desa & saldo awal diisi; otomatis aktif kembali
 - Backup & restore database SQLite
 
 ## Cara Menjalankan (Windows PowerShell)

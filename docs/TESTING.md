@@ -32,6 +32,7 @@
 | `tests/test_balance_reports.py` | Rumus saldo, periode, 7 jenis laporan, ekspor PDF/Excel |
 | `tests/test_backup_restore.py` | Backup valid, validasi file, restore dua arah, audit |
 | `tests/test_acceptance.py` | 14 skenario penerimaan end-to-end + GUI per role |
+| `tests/test_onboarding_gate.py` | Gerbang onboarding: service menolak, menu & tombol terkunci, aktif kembali setelah pengaturan lengkap |
 | `tests/test_phase3_smoke.py` | Smoke setup awal (utilitas, jendela) |
 
 ## 3. Skenario Penerimaan (12.B)
@@ -40,7 +41,8 @@
 secara berurutan pada database sementara:
 
 1. Admin login · 2. Admin membuat Bendahara · 3. Bendahara login ·
-4. Bendahara catat pemasukan · 5. Bendahara catat pengeluaran ·
+   *(setup: Admin melengkapi nama desa + saldo awal → gerbang onboarding
+   terbuka)* · 4. Bendahara catat pemasukan · 5. Bendahara catat pengeluaran ·
 6. Dashboard sinkron (saldo + grafik) · 7. Filter periode ·
 8. Ekspor PDF · 9. Ekspor Excel · 10. Audit log lengkap ·
 11. Backup · 12. Restore (data pasca-backup hilang) ·
@@ -61,6 +63,9 @@ set `KAS_DESA_DATA_DIR` ke folder uji sebelum menjalankan `main.py`):
 - [ ] Resize jendela (min. 1100×640)
 - [ ] Empty state (halaman tanpa data menampilkan pesan, bukan kosong)
 - [ ] Error state (mis. kategori nonaktif → toast merah berisi teks)
+- [ ] Gerbang onboarding: DB baru → menu Pemasukan/Pengeluaran meredup,
+      klik → toast peringatan + halaman Pengaturan; setelah nama desa &
+      saldo awal tersimpan → menu aktif & banner hilang
 - [ ] Ekspor PDF/Excel → file terbuka normal
 - [ ] Backup → restore → data kembali
 
@@ -80,7 +85,7 @@ dist\KasDesa\KasDesa.exe --smoke-test
 ```
 
 Hasil terakhir: `--smoke-test` exit 0 (`SMOKE TEST OK (39 modul)`),
-startup GUI stabil.
+startup GUI stabil (10/12/2026, rebuild setelah gerbang onboarding).
 
 ## 6. Menulis Tes Baru
 

@@ -102,6 +102,17 @@ Keputusan penting (lihat `docs/02-system-design.md`):
    teruskan path-nya.
 4. **Anchor ttk** hanya `n/ne/e/se/s/sw/w/nw/center` — bukan
    `left`/`right`.
+5. **Pesan error spesifik tidak tampil** bila exception hanya mewarisi
+   `user_message` dari kelas dasar. UI selalu menampilkan
+   `exc.user_message`, jadi `BusinessRuleError("pesan ...")` dulu diam-diam
+   jatuh ke pesan generik. `BusinessRuleError` kini punya `__init__`
+   (sama seperti `ValidationError`) yang menyalin pesan ke `user_message`;
+   pengecualian baru yang membawa pesan ramah harus melakukan hal yang sama.
+6. **Gerbang onboarding** — kriteria "data desa + saldo awal lengkap" ada
+   di satu tempat: `settings_service.is_onboarding_complete()` /
+   `missing_setup_items()`. Ubah kriteria di situ saja; service
+   (`transaction_service.create_transaction`) dan UI (`sidebar.set_gated`,
+   banner `transaction_view`, `MainView.refresh_gate`) tinggal mengikuti.
 
 ## 6. Menambah Fitur Baru
 

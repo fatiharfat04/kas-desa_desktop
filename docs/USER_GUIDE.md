@@ -167,12 +167,19 @@ Identitas: **Nama Desa, Kecamatan, Kabupaten, Provinsi, Alamat, Saldo
 Awal Kas**. Identitas ini menjadi kepala laporan PDF/Excel. Setiap
 perubahan tercatat di Audit Log.
 
+> **Penting — syarat fitur Pemasukan & Pengeluaran.** Saat aplikasi
+> dipakai pertama kali, kedua menu itu **dinonaktifkan** (tampil meredup)
+> dan kliknya menampilkan peringatan. Isilah **Nama Desa** dan **Saldo
+> Awal Kas** (lewat tombol *Ubah Pengaturan*) — begitu keduanya tersimpan,
+> menu langsung aktif kembali dan transaksi dapat dicatat.
+
 ---
 
 ## 12. Troubleshooting
 
 | Gejala | Penyebab | Solusi |
 |--------|----------|--------|
+| Menu Pemasukan/Pengeluaran meredup & ada peringatan | Data desa belum lengkap | Isi Nama Desa + Saldo Awal di Pengaturan Desa (Admin) |
 | "Saldo tidak mencukupi" | Pengeluaran > saldo saat ini | Catat pemasukan dulu / kurangi nominal |
 | "Kategori nonaktif" | Kategori dimatikan | Pilih kategori lain atau aktifkan kembali (Admin) |
 | Laporan kosong | Periode tidak ada transaksi | Periksa rentang tanggal |

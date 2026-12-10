@@ -65,12 +65,18 @@ class MainView:
     # ------------------------------------------------------------------ #
 
     def _build(self) -> None:
+        from services import settings_service
+
+        self._gated = not settings_service.is_onboarding_complete()
+
         self.sidebar = Sidebar(
             self.root, self.session,
             on_navigate=self.navigate,
             on_logout=self.handle_logout,
+            on_gated=self._on_gated_menu,
         )
         self.sidebar.pack(side="left", fill="y")
+        self.sidebar.set_gated(self._gated)
 
         right = ctk.CTkFrame(self.root, fg_color=COLORS["background"],
                              corner_radius=0)
@@ -149,6 +155,7 @@ class MainView:
             return TransactionPage(
                 self.content, self.session,
                 transaction_type="INCOME" if key == "income" else "EXPENSE",
+                on_navigate=self.navigate,
             )
         if key == "category":
             from views.category_view import CategoryView
@@ -157,7 +164,10 @@ class MainView:
         if key == "balance":
             from views.balance_view import BalanceView
 
-            return BalanceView(self.content, self.session)
+            return BalanceView(
+                self.content, self.session,
+                on_settings_changed=self.refresh_gate,
+            )
         if key == "report":
             from views.report_view import ReportView
 
@@ -177,8 +187,57 @@ class MainView:
         if key == "settings":
             from views.settings_view import SettingsView
 
-            return SettingsView(self.content, self.session)
+            return SettingsView(
+                self.content, self.session,
+                on_settings_changed=self.refresh_gate,
+            )
         raise ValueError(f"Halaman tidak dikenal: {key}")
+
+    # ------------------------------------------------------------------ #
+    # Gerbang onboarding (Pemasukan & Pengeluaran)
+    # ------------------------------------------------------------------ #
+
+    def _on_gated_menu(self, key: str) -> None:
+        """Klik menu terkunci: notif peringatan + arahkan ke Pengaturan."""
+        from components.notification import show_toast
+        from services import settings_service
+
+        show_toast(
+            self.content,
+            f"Fitur {'Pemasukan' if key == 'income' else 'Pengeluaran'} "
+            f"belum aktif. {settings_service.ONBOARDING_HINT}",
+            "warning",
+        )
+        self.navigate("settings")
+
+    def refresh_gate(self) -> None:
+        """Hitung ulang gerbang onboarding setelah pengaturan disimpan.
+
+        Saat onboarding selesai, menu Pemasukan & Pengeluaran diaktifkan
+        kembali dan halaman yang sedang tampil di-refresh.
+        """
+        from services import settings_service
+
+        was_gated = self._gated
+        self._gated = not settings_service.is_onboarding_complete()
+        self.sidebar.set_gated(self._gated)
+
+        if was_gated and not self._gated:
+            from components.notification import show_toast
+
+            show_toast(
+                self.content,
+                "Data desa lengkap — fitur Pemasukan & Pengeluaran aktif.",
+                "success",
+            )
+
+        page = self._pages.get(self._current)
+        refresh = getattr(page, "refresh", None) if page else None
+        if callable(refresh):
+            try:
+                refresh()
+            except Exception:
+                logger.exception("Gagal refresh halaman setelah gerbang berubah")
 
     # ------------------------------------------------------------------ #
 

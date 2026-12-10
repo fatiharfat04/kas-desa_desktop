@@ -60,6 +60,12 @@ class BusinessRuleError(AppError):
 
     user_message = "Aksi tidak dapat dilakukan karena melanggar aturan aplikasi."
 
+    def __init__(self, message: str | None = None):
+        super().__init__(message or self.user_message)
+        if message:
+            # Pesan spesifik aman ditampilkan ke pengguna (tanpa secret).
+            self.user_message = message
+
 
 class DatabaseError(AppError):
     """Kegagalan operasi database (commit/rollback)."""

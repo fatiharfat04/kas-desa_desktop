@@ -69,6 +69,14 @@ def test_acceptance_scenarios_1_to_14(env):
     bend = auth_service.login("bendahara1", "Password1!")
     assert bend.role_name == "Bendahara"
 
+    # Gerbang onboarding: data desa + saldo awal harus lengkap sebelum
+    # Pemasukan & Pengeluaran dapat dipakai (lihat services/settings_service).
+    assert settings_service.is_onboarding_complete() is False
+    settings_service.update_settings(
+        admin, village_name="Desa Uji", starting_balance=10_000_000
+    )
+    assert settings_service.is_onboarding_complete() is True
+
     # --- 4. Bendahara mencatat pemasukan --------------------------------- #
     income_cat = next(
         c for c in category_service.list_categories(
@@ -89,7 +97,6 @@ def test_acceptance_scenarios_1_to_14(env):
     assert tx_in.transaction_code.startswith("IN-")
 
     # --- 5. Bendahara mencatat pengeluaran ------------------------------- #
-    settings_service.update_settings(admin, starting_balance=10_000_000)
     expense_cat = next(
         c for c in category_service.list_categories(
             bend, transaction_type="EXPENSE", active_only=True

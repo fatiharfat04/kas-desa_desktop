@@ -25,6 +25,8 @@ os.environ["KAS_DESA_DATA_DIR"] = tempfile.mkdtemp(prefix="kasdesa_shot_")
 page = sys.argv[1] if len(sys.argv) > 1 else "dashboard"
 width = int(sys.argv[2]) if len(sys.argv) > 2 else 1366
 height = int(sys.argv[3]) if len(sys.argv) > 3 else 768
+# Mode "gate" = tampilkan gerbang onboarding (data desa belum diisi)
+GATE = "gate" in sys.argv[4:]
 
 from database.initialization import initialize_database  # noqa: E402
 
@@ -43,6 +45,8 @@ if page != "login_setup":
     # Mode setup butuh database KOSONG (belum ada pengguna sama sekali)
     admin = auth_service.create_first_admin("admin", "Administrator", "Admin1234!")
     sess = auth_service.login("admin", "Admin1234!")
+
+if page != "login_setup" and not GATE:
     settings_service.update_settings(
         sess,
         starting_balance=10_000_000,
@@ -204,7 +208,9 @@ def shoot() -> None:
         app.update()
         time.sleep(0.03)
     img = grab_window(grab_title)
-    out = OUT / f"{page}_{img.size[0]}x{img.size[1]}.png"
+    out = OUT / (
+        f"{page}{'_gate' if GATE else ''}_{img.size[0]}x{img.size[1]}.png"
+    )
     img.save(out)
     print(f"SAVED {out} (window {img.size[0]}x{img.size[1]})")
 

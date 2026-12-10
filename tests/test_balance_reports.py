@@ -30,7 +30,10 @@ def env(tmp_path, monkeypatch):
         "bendahara1", "Bendahara Satu", "Password1!", "Bendahara"
     )
     admin = auth_service.login("admin", "Admin1234!")
-    settings_service.update_settings(admin, starting_balance=1_000_000)
+    # Lengkapi data desa + saldo awal agar gerbang onboarding terbuka
+    settings_service.update_settings(
+        admin, village_name="Desa Uji", starting_balance=1_000_000
+    )
     bend = auth_service.login("bendahara1", "Password1!")
     yield {"admin": admin, "bendahara": bend, "tmp": tmp_path}
 
