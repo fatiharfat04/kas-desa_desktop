@@ -15,9 +15,13 @@ Struktur:
 
 from __future__ import annotations
 
+import logging
 import os
+import subprocess
 import sys
 from pathlib import Path
+
+logger = logging.getLogger("kasdesa.paths")
 
 APP_DIR_NAME = "KasDesa"
 
@@ -85,3 +89,25 @@ def get_assets_dir() -> Path:
     if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
         return Path(sys._MEIPASS) / "assets"
     return Path(__file__).resolve().parent.parent / "assets"
+
+
+def reveal_in_explorer(path: Path) -> bool:
+    """Buka File Explorer menunjuk file tersebut (terpilih bila memungkinkan).
+
+    Dipakai setelah ekspor agar pengguna langsung melihat file hasil ekspor.
+    Mengembalikan True bila perintah berhasil dijalankan; kegagalan dicatat
+    ke log dan TIDAK dilempar (fitur pelengkap, bukan inti alur).
+    """
+    path = Path(path)
+    try:
+        if sys.platform == "win32":
+            # /select, <path> — membuka folder induk & menyorot file
+            subprocess.Popen(["explorer", f"/select,{path}"])
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", "-R", str(path)])
+        else:  # Linux/Unix: buka folder induk
+            subprocess.Popen(["xdg-open", str(path.parent)])
+        return True
+    except Exception:
+        logger.exception("Gagal membuka File Explorer untuk %s", path)
+        return False

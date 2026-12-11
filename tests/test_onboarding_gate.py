@@ -145,13 +145,13 @@ def test_sidebar_gate_and_navigation(env):
         # Saat onboarding belum lengkap, menu transaksi meredup & terkunci
         assert view.sidebar.gated is True
 
-        view.navigate("income")
-        page = view._pages["income"]
+        view.navigate("transaction")
+        page = view._pages["transaction"]
         assert page.gate_banner.winfo_manager() == "pack"
         assert str(page.btn_add.cget("state")) == "disabled"
 
         # Klik menu sidebar → notif peringatan + diarahkan ke Pengaturan
-        view.sidebar._buttons["income"].invoke()
+        view.sidebar._buttons["transaction"].invoke()
         assert view._current == "settings"
 
         # Lengkapi pengaturan → gerbang terbuka, halaman kembali normal
@@ -163,8 +163,8 @@ def test_sidebar_gate_and_navigation(env):
         view.refresh_gate()
         assert view.sidebar.gated is False
 
-        view.navigate("income")
-        page = view._pages["income"]
+        view.navigate("transaction")
+        page = view._pages["transaction"]
         assert page.gate_banner.winfo_manager() != "pack"
         assert str(page.btn_add.cget("state")) == "normal"
     finally:

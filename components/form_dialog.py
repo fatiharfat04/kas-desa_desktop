@@ -56,6 +56,7 @@ class FormDialog(ctk.CTkToplevel):
         self._entries: dict[str, ctk.CTkEntry] = {}
         self._combos: dict[str, ctk.CTkOptionMenu] = {}
         self._vars: dict[str, ctk.StringVar] = {}
+        self._labels: dict[str, ctk.CTkLabel] = {}
 
         body = ctk.CTkFrame(self, fg_color="transparent")
         body.pack(fill="both", expand=True, padx=24)
@@ -96,10 +97,12 @@ class FormDialog(ctk.CTkToplevel):
         key = field["key"]
         label = field["label"] + (" *" if field.get("required") else "")
 
-        ctk.CTkLabel(
+        lbl = ctk.CTkLabel(
             parent, text=label, font=ctk.CTkFont(size=12),
             text_color="#1E293B", anchor="w",
-        ).pack(fill="x", pady=(8, 2))
+        )
+        lbl.pack(fill="x", pady=(8, 2))
+        self._labels[key] = lbl
 
         ftype = field.get("type", "text")
         default = field.get("default", "")
@@ -112,6 +115,9 @@ class FormDialog(ctk.CTkToplevel):
                 height=36, corner_radius=8, width=200,
                 fg_color="#FFFFFF", text_color="#1E293B",
                 button_color="#14532D",
+                # Callback opsional: field lain bisa ikut menyesuaikan
+                # diri (mis. daftar kategori mengikuti tipe transaksi).
+                command=field.get("on_change"),
             )
             combo.pack(fill="x")
             self._combos[key] = combo

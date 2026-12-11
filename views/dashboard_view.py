@@ -70,7 +70,7 @@ class DashboardView(ctk.CTkFrame):
                 fg_color=COLORS["primary"],
                 hover_color=COLORS["primary_hover"],
                 font=FONTS["body_bold"],
-                command=lambda: self.on_navigate("income"),
+                command=lambda: self.on_navigate("transaction"),
             ).pack(side="right")
 
         # Panel filter periode

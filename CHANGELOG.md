@@ -4,6 +4,83 @@ Seluruh perubahan signifikan pada **Sistem Informasi Keuangan Kas Desa**.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/) (versi
 semantik longgar).
 
+## [1.0.3] — 2026-12-11
+
+### Diubah (satu halaman Transaksi — Pemasukan + Pengeluaran)
+
+Penggabungan yang diminta pengguna: *"gabungkan fitur Pengeluaran & Pemasukan
+ke dalam satu form tambah transaksi, alih-alih memenuhi sidebar."*
+
+- **Sidebar** — menu `Pemasukan` + `Pengeluaran` diganti **satu** menu
+  **Transaksi** (ikon `⇄`); `GATED_MENU_KEYS` kini `("transaction",)` sehingga
+  gerbang onboarding tetap berlaku tanpa aturan baru.
+- **Satu form untuk kedua tipe** — form tambah punya field **Tipe Transaksi**
+  (`Pemasukan`/`Pengeluaran`); mengganti tipe otomatis menukar daftar
+  **Kategori** dan label **Sumber / Penerima** (lewat callback `on_change`
+  baru di `FormDialog`). Saat **mengubah** transaksi, tipe terkunci pada data
+  yang sudah ada.
+- **Daftar transaksi** — filter **Tipe** (Semua Tipe/Pemasukan/Pengeluaran),
+  kolom **Tipe** di tabel, dan ringkasan dua arah
+  (`N transaksi · Pemasukan: + Rp … · Pengeluaran: − Rp …`).
+- `transaction_service.list_transactions` kini menerima `"ALL"` untuk
+  mengambil kedua tipe (mode gabungan, tetap di service layer + permission).
+- Halaman bertipe tunggal (`transaction_type="INCOME"/"EXPENSE"`) masih
+  didukung class yang sama; tombol cepat dashboard mengarah ke `transaction`.
+
+### Diperbaiki (laporan tidak berfungsi)
+
+- **Akar masalah:** `ReportView._render` memakai penugasan gabungan
+  `key, val = c["key"], row.get(key, "")` → `key` menjadi variabel lokal
+  fungsi → `UnboundLocalError` pada baris pertama → tabel tak pernah
+  terisi dan **tombol ekspor tak pernah aktif** (seolah filter & ekspor
+  mati total). Kini `col_key` dipisah, dan bila render gagal laporan
+  dianggap gagal sehingga ekspor tidak pernah menawarkan berkas kosong.
+- **Filter jenis laporan** — combo **Jenis Laporan** kini punya handler
+  `_on_type_change` yang mengisi ulang filter kategori secara relevan:
+  Pemasukan → kategori INCOME, Pengeluaran → kategori EXPENSE,
+  "Ringkasan Saldo" menonaktifkan filter kategori (memang diabaikan),
+  dan hanya kategori **aktif** yang ditawarkan.
+- Kategori yang dipilih benar-benar diteruskan sebagai `category_id`;
+  tanggal tidak valid ditolak tanpa menimpa laporan yang sedang tampil.
+
+### Diubah (ekspor laporan: pilih lokasi & buka File Explorer)
+
+Permintaan pengguna: *"hasil ekspor laporan (excel dan pdf) disimpan kemana?
+biar user yang memilih, buat ketika file diekspor langsung membuka tab file
+explorer."*
+
+- Sebelumnya ekspor **selalu** tertulis otomatis ke
+  `%LOCALAPPDATA%\KasDesa\exports\` tanpa bisa memilih lokasi.
+- Kini tombol **Ekspor PDF / Ekspor Excel** membuka dialog **Simpan
+  sebagai…** (folder default `exports\`, nama file sesuai jenis laporan &
+  periode, `filetypes` sesuai format). Membatalkan dialog membatalkan ekspor
+  tanpa menulis file (toast "… dibatalkan").
+- Setelah file tersimpan, **File Explorer otomatis terbuka** dengan file
+  tersebut tersorot (`utils.paths.reveal_in_explorer`: `explorer /select,…`
+  di Windows, `open -R` di macOS, `xdg-open` folder induk di Linux).
+  Kegagalan membuka Explorer hanya dicatat ke log — tidak menggagalkan
+  ekspor yang sudah berhasil.
+- Toast sukses kini menampilkan **path lengkap** hasil ekspor.
+- Ekspor tetap diaudit (`EXPORT_PDF`/`EXPORT_EXCEL`) dan tetap melewati
+  service layer + permission.
+
+### Pengujian
+
+- **112 tes lulus** (110 + 2 baru `tests/test_merged_ui.py`: sidebar satu
+  menu, tambah dua tipe lewat satu form, filter tipe, filter + ekspor
+  laporan — pemeriksaan transaksi sengaja berbagi satu jendela karena
+  pembuatan root Tk berulang di Windows bisa gagal membaca berkas Tcl).
+  Tes ekspor kini mempatch `_ask_save_path` & `reveal_in_explorer` (tanpa
+  jendela dialog/Explorer) lalu memeriksa: dialog dipanggil `pdf`/`xlsx`,
+  file non-kosong tertulis, pembatalan tidak menulis file apa pun.
+- Smoke test **39 modul OK**; kontrak navigasi (`sidebar._buttons`,
+  daftar halaman) diperbarui ke key `transaction`.
+- Screenshot: `_shots/transaction_…`, `transaction_gate_…`, `report_…`
+  (report kini otomatis men-generate laporan agar preview terisi);
+  screenshot `income_*`/`expense_*` lama dihapus (halaman sudah digabung).
+
+---
+
 ## [1.0.2] — 2026-12-10
 
 ### Ditambahkan (gerbang onboarding user baru)
@@ -42,7 +119,9 @@ fitur **Pemasukan & Pengeluaran dinonaktifkan** sampai admin melengkapinya.
   `starting_balance`; skenario penerimaan menyelesaikan pengaturan sebelum
   transaksi pertama.
 - Screenshot mode gerbang: `_shots/income_gate_…`, `expense_gate_…`,
-  `settings_gate_…` (lewat `_ui_shot.py <halaman> 1366 768 gate`).
+  `settings_gate_…` (lewat `_ui_shot.py <halaman> 1366 768 gate`) — dua
+  screenshot halaman terpisah kemudian digantikan `transaction_gate_…`
+  saat menu digabung (lihat 1.0.3).
 
 ---
 

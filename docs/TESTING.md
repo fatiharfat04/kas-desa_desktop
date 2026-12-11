@@ -8,7 +8,7 @@
 .venv\Scripts\python.exe -m pytest -q --tb=short   # ringkas bila gagal
 ```
 
-**Status terakhir:** `101+ passed` (seluruh suite, Python 3.12.4).
+**Status terakhir:** `112 passed` (seluruh suite, Python 3.12.4).
 
 ### Aturan emas tes
 
@@ -19,6 +19,12 @@
 - Selalu bersihkan di akhir fixture: `clear_session()` +
   `dispose_engine()` + hapus environment variable.
 - Jangan mengklaim tes lulus tanpa benar-benar menjalankannya.
+- `tests/conftest.py` me-retry singkat pembuatan interpreter Tcl bila
+  gagal inisialisasi berkas `.tcl` (intermiten di Windows —
+  matplotlib#29119). Hanya kegagalan yang dikenal yang di-retry; error
+  lain tetap gagal sebagai tes gagal. Jendela GUI juga sebaiknya
+  dibagikan satu per tes (`_destroy()` + jeda kecil) untuk memperkecil
+  jumlah root Tk dalam satu proses.
 
 ## 2. Peta Suite
 
@@ -27,12 +33,13 @@
 | `tests/test_database.py` | Skema, FK, seeder, inisialisasi |
 | `tests/test_auth.py` | Login/logout, hash Argon2, ganti password, Admin pertama |
 | `tests/test_permissions.py` | Hak akses per role di service layer |
-| `tests/test_ui_smoke.py` | Import seluruh modul; membangun jendela utama & navigasi 10 halaman |
+| `tests/test_ui_smoke.py` | Import seluruh modul; membangun jendela utama & navigasi seluruh halaman |
 | `tests/test_transactions.py` | CRUD transaksi, validasi, aturan saldo, void/restore, audit |
 | `tests/test_balance_reports.py` | Rumus saldo, periode, 7 jenis laporan, ekspor PDF/Excel |
 | `tests/test_backup_restore.py` | Backup valid, validasi file, restore dua arah, audit |
 | `tests/test_acceptance.py` | 14 skenario penerimaan end-to-end + GUI per role |
 | `tests/test_onboarding_gate.py` | Gerbang onboarding: service menolak, menu & tombol terkunci, aktif kembali setelah pengaturan lengkap |
+| `tests/test_merged_ui.py` | Satu halaman/form Transaksi (sidebar, tipe dinamis, filter tipe) + filter jenis laporan & ekspor PDF/Excel |
 | `tests/test_phase3_smoke.py` | Smoke setup awal (utilitas, jendela) |
 
 ## 3. Skenario Penerimaan (12.B)
@@ -58,15 +65,22 @@ set `KAS_DESA_DATA_DIR` ke folder uji sebelum menjalankan `main.py`):
 - [ ] Navigasi semua halaman (Admin & Bendahara — menu berbeda)
 - [ ] Form valid & tidak valid (tanggal salah, nominal 0, wajib kosong)
 - [ ] Dialog konfirmasi (Ya/Batal benar-benar bekerja)
-- [ ] Pencarian & filter transaksi
+- [ ] Pencarian & filter transaksi (termasuk filter **Tipe** Semua/
+      Pemasukan/Pengeluaran pada halaman Transaksi)
+- [ ] Form tambah transaksi: ganti **Tipe** → daftar kategori & label
+      Sumber/Penerima ikut berpindah
 - [ ] Grafik & tabel menampilkan angka yang sama dengan laporan
 - [ ] Resize jendela (min. 1100×640)
 - [ ] Empty state (halaman tanpa data menampilkan pesan, bukan kosong)
 - [ ] Error state (mis. kategori nonaktif → toast merah berisi teks)
-- [ ] Gerbang onboarding: DB baru → menu Pemasukan/Pengeluaran meredup,
+- [ ] Gerbang onboarding: DB baru → menu Transaksi meredup,
       klik → toast peringatan + halaman Pengaturan; setelah nama desa &
       saldo awal tersimpan → menu aktif & banner hilang
-- [ ] Ekspor PDF/Excel → file terbuka normal
+- [ ] Laporan: ganti **Jenis Laporan** → tabel & ringkasan ikut berganti;
+      tanggal salah → toast error, laporan tampilan tidak rusak
+- [ ] Ekspor PDF/Excel → dialog "Simpan sebagai…" muncul (default
+      `exports\`), memilih lokasi menulis file, Explorer terbuka menunjuk
+      file tersebut; membatalkan → tidak ada file
 - [ ] Backup → restore → data kembali
 
 Bagian otomatis dari checklist ini sudah dicakup smoke test & acceptance

@@ -111,6 +111,11 @@ else:
     app.geometry(f"{width}x{height}+10+10")
     grab_title = config.APP_FULL_NAME
     view.navigate(page)
+    if page == "report":
+        # Tampilkan laporan nyata (bukan panel kosong) pada screenshot
+        rep = view._pages.get("report")
+        if rep is not None:
+            rep._generate()
 app.lift()
 app.attributes("-topmost", True)
 app.update()

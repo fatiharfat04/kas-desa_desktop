@@ -24,13 +24,15 @@ audit log, dan backup/restore.
 ## Fitur
 
 - Autentikasi & hak akses (Admin, Bendahara) — diperiksa di service layer
-- CRUD pemasukan & pengeluaran dengan validasi (integer Rupiah, saldo tidak negatif)
+- **Satu halaman Transaksi** — Pemasukan & Pengeluaran digabung: pilih tipe
+  langsung di form tambah (validasi integer Rupiah, saldo tidak negatif)
 - Manajemen kategori (aktif/nonaktif, histori terjaga)
 - Saldo kas selalu dihitung dari transaksi
 - Dashboard dengan grafik dan filter periode
-- Laporan + ekspor PDF & Excel
+- Laporan (7 jenis) + ekspor PDF & Excel — filter jenis/tanggal/kategori;
+  pilih lokasi simpan lewat dialog, File Explorer terbuka otomatis
 - Manajemen pengguna, audit log, pengaturan desa
-- **Gerbang onboarding** — Pemasukan & Pengeluaran terkunci (menu meredup +
+- **Gerbang onboarding** — fitur Transaksi terkunci (menu meredup +
   peringatan) sampai nama desa & saldo awal diisi; otomatis aktif kembali
 - Backup & restore database SQLite
 

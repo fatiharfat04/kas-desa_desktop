@@ -178,7 +178,7 @@ def test_main_window_builds():
         )
 
         # Navigasi ke semua halaman harus berhasil memuat
-        for key in ("dashboard", "income", "expense", "category",
+        for key in ("dashboard", "transaction", "category",
                     "balance", "report", "user", "audit", "backup",
                     "settings"):
             view.navigate(key)

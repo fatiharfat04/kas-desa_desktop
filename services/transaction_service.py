@@ -429,22 +429,29 @@ def list_transactions(
 ) -> tuple[list[Transaction], int]:
     """Daftar transaksi + total (untuk pagination).
 
+    `transaction_type` menerima "INCOME" / "EXPENSE", atau "ALL" untuk
+    mengambil kedua tipe sekaligus (halaman Transaksi gabungan).
+
     Mengembalikan (rows, total_count).
     """
     _require(sess, perms.PERM_TRANSACTION_VIEW)
-    tt = _validate_type(transaction_type)
+    tt = (transaction_type or "").strip().upper()
+    if tt in ("ALL", "SEMUA", "*"):
+        tt = None  # tanpa filter tipe
+    else:
+        tt = _validate_type(tt)
 
     with session_scope() as db:
+        conds = []
+        if tt is not None:
+            conds.append(Transaction.transaction_type == tt)
         stmt = (
             select(Transaction)
             .options(joinedload(Transaction.category),
                      joinedload(Transaction.creator))
-            .where(Transaction.transaction_type == tt)
+            .where(*conds)
         )
-        count_stmt = (
-            select(func.count(Transaction.id))
-            .where(Transaction.transaction_type == tt)
-        )
+        count_stmt = select(func.count(Transaction.id)).where(*conds)
 
         if start is not None:
             stmt = stmt.where(Transaction.transaction_date >= start)

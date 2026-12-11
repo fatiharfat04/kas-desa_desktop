@@ -22,8 +22,7 @@ logger = get_logger("main_view")
 
 PAGE_TITLES = {
     "dashboard": "Dashboard",
-    "income": "Pemasukan",
-    "expense": "Pengeluaran",
+    "transaction": "Transaksi",
     "category": "Kategori",
     "balance": "Saldo Kas",
     "report": "Laporan",
@@ -147,12 +146,14 @@ class MainView:
             return DashboardView(
                 self.content, self.session, on_navigate=self.navigate
             )
-        if key in ("income", "expense"):
+        if key == "transaction":
             from views.transaction_view import TransactionPage
 
+            # transaction_type=None → satu halaman gabungan
+            # (Pemasukan + Pengeluaran dalam satu form)
             return TransactionPage(
                 self.content, self.session,
-                transaction_type="INCOME" if key == "income" else "EXPENSE",
+                transaction_type=None,
                 on_navigate=self.navigate,
             )
         if key == "category":
@@ -192,7 +193,7 @@ class MainView:
         raise ValueError(f"Halaman tidak dikenal: {key}")
 
     # ------------------------------------------------------------------ #
-    # Gerbang onboarding (Pemasukan & Pengeluaran)
+    # Gerbang onboarding (Transaksi: Pemasukan & Pengeluaran)
     # ------------------------------------------------------------------ #
 
     def _on_gated_menu(self, key: str) -> None:
@@ -200,10 +201,10 @@ class MainView:
         from components.notification import show_toast
         from services import settings_service
 
+        label = PAGE_TITLES.get(key, key.title())
         show_toast(
             self.content,
-            f"Fitur {'Pemasukan' if key == 'income' else 'Pengeluaran'} "
-            f"belum aktif. {settings_service.ONBOARDING_HINT}",
+            f"Fitur {label} belum aktif. {settings_service.ONBOARDING_HINT}",
             "warning",
         )
         self.navigate("settings")
@@ -211,8 +212,8 @@ class MainView:
     def refresh_gate(self) -> None:
         """Hitung ulang gerbang onboarding setelah pengaturan disimpan.
 
-        Saat onboarding selesai, menu Pemasukan & Pengeluaran diaktifkan
-        kembali dan halaman yang sedang tampil di-refresh.
+        Saat onboarding selesai, menu Transaksi diaktifkan kembali dan
+        halaman yang sedang tampil di-refresh.
         """
         from services import settings_service
 
@@ -225,7 +226,7 @@ class MainView:
 
             show_toast(
                 self.content,
-                "Data desa lengkap — fitur Pemasukan & Pengeluaran aktif.",
+                "Data desa lengkap — fitur Transaksi aktif.",
                 "success",
             )
 

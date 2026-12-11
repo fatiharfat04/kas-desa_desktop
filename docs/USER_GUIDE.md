@@ -27,8 +27,7 @@ muncul untuk membuat akun **Admin** pertama:
 | Menu | Fungsi | Admin | Bendahara |
 |------|--------|:-----:|:---------:|
 | Dashboard | Ringkasan saldo, grafik, transaksi terbaru | ✓ | ✓ |
-| Pemasukan | Catat & kelola pemasukan | ✓ | ✓ |
-| Pengeluaran | Catat & kelola pengeluaran | ✓ | ✓ |
+| Transaksi | Catat & kelola pemasukan **dan** pengeluaran (satu halaman) | ✓ | ✓ |
 | Kategori | Kelola kategori transaksi | ✓ | lihat saja |
 | Saldo Kas | Saldo per periode + histori | ✓ (ubah saldo awal) | lihat saja |
 | Laporan | Laporan + ekspor PDF/Excel | ✓ | ✓ |
@@ -47,28 +46,35 @@ menolaknya di sisi server (bukan sekadar disembunyikan).
 
 ## 3. Mencatat Transaksi
 
-### Pemasukan
-1. Buka **Pemasukan** → **+ Tambah Pemasukan**.
-2. Isi tanggal (format `dd/mm/yyyy`), kategori, sumber dana, nominal
-   (angka saja, boleh pakai titik: `1.500.000`), keterangan opsional.
-3. **Simpan**. Kode transaksi otomatis dibuat, mis. `IN-20261207-0001`.
+Pemasukan dan pengeluaran dicatat di **satu halaman yang sama** — tipe
+dipilih di dalam form, bukan lewat menu terpisah.
 
-### Pengeluaran
-Sama seperti pemasukan, dengan **Penerima** dan metode pembayaran.
-Sistem menolak pengeluaran yang membuat saldo menjadi **negatif**.
+1. Buka **Transaksi** → **+ Tambah Transaksi**.
+2. Pilih **Tipe Transaksi** (*Pemasukan* atau *Pengeluaran*). Daftar
+   **Kategori** otomatis menyesuaikan tipe yang dipilih, dan label kolom
+   berubah menjadi *Sumber Pemasukan* atau *Penerima Pengeluaran*.
+3. Isi tanggal (format `dd/mm/yyyy`), kategori, nominal (angka saja, boleh
+   pakai titik: `1.500.000`), keterangan opsional; pengeluaran juga metode
+   pembayaran & nomor bukti.
+4. **Simpan**. Kode transaksi otomatis dibuat — `IN-…` untuk pemasukan,
+   `EXP-…` untuk pengeluaran. Sistem menolak pengeluaran yang membuat
+   saldo menjadi **negatif**.
 
 ### Mengubah / Membatalkan
 - Pilih baris di tabel → **Ubah** (hanya transaksi aktif) atau
   **Batalkan** (soft-void — transaksi tetap tercatat di riwayat dan tidak
-  dihitung pada saldo).
+  dihitung pada saldo). Tipe transaksi tidak bisa berubah saat diubah —
+  buat transaksi baru bila salah tipe.
 - Transaksi terbatalkan bisa **diaktifkan** kembali.
 - **Hapus Fisik** hanya untuk Admin dan hanya transaksi yang sudah
   dibatalkan.
 
 ### Filter & Pencarian
-Di atas tabel: kata kunci (kode/keterangan), rentang tanggal, kategori,
-status (Aktif/Dibatalkan), lalu **Terapkan**. **Reset** mengembalikan
-tampilan default.
+Di atas tabel: kata kunci (kode/keterangan), rentang tanggal, **tipe**
+(Semua Tipe/Pemasukan/Pengeluaran), kategori, status (Aktif/Dibatalkan),
+lalu **Terapkan**. **Reset** mengembalikan tampilan default. Ringkasan di
+bawah filter menampilkan jumlah transaksi serta total pemasukan dan
+pengeluaran.
 
 ---
 
@@ -89,8 +95,12 @@ tampilan default.
    Kategori, Rekap Bulanan, Rekap Tahunan, atau Ringkasan Saldo.
 3. Atur periode (default: bulan berjalan) dan kategori (opsional).
 4. **Tampilkan Laporan** → preview + ringkasan saldo tampil.
-5. **Ekspor PDF** atau **Ekspor Excel** — file tersimpan di
-   `%LOCALAPPDATA%\KasDesa\exports\`.
+5. **Ekspor PDF** atau **Ekspor Excel** — muncul dialog **Simpan sebagai…**
+   (default: `%LOCALAPPDATA%\KasDesa\exports\`, nama file sesuai jenis
+   laporan & periode). Pilih folder tujuan, lalu **Simpan**. Setelah file
+   tersimpan, **File Explorer otomatis terbuka** menunjuk file tersebut
+   (tersorot) sehingga langsung terlihat. Membatalkan dialog membatalkan
+   ekspor tanpa file tertulis.
 
 PDF memuat identitas desa (atur di **Pengaturan Desa**), periode, tabel
 data, total, saldo awal/akhir, serta **area tanda tangan pengesahan**
@@ -167,11 +177,11 @@ Identitas: **Nama Desa, Kecamatan, Kabupaten, Provinsi, Alamat, Saldo
 Awal Kas**. Identitas ini menjadi kepala laporan PDF/Excel. Setiap
 perubahan tercatat di Audit Log.
 
-> **Penting — syarat fitur Pemasukan & Pengeluaran.** Saat aplikasi
-> dipakai pertama kali, kedua menu itu **dinonaktifkan** (tampil meredup)
-> dan kliknya menampilkan peringatan. Isilah **Nama Desa** dan **Saldo
-> Awal Kas** (lewat tombol *Ubah Pengaturan*) — begitu keduanya tersimpan,
-> menu langsung aktif kembali dan transaksi dapat dicatat.
+> **Penting — syarat fitur Transaksi (Pemasukan & Pengeluaran).** Saat
+> aplikasi dipakai pertama kali, menu **Transaksi** **dinonaktifkan**
+> (tampil meredup) dan kliknya menampilkan peringatan. Isilah **Nama Desa**
+> dan **Saldo Awal Kas** (lewat tombol *Ubah Pengaturan*) — begitu keduanya
+> tersimpan, menu langsung aktif kembali dan transaksi dapat dicatat.
 
 ---
 
@@ -179,10 +189,12 @@ perubahan tercatat di Audit Log.
 
 | Gejala | Penyebab | Solusi |
 |--------|----------|--------|
-| Menu Pemasukan/Pengeluaran meredup & ada peringatan | Data desa belum lengkap | Isi Nama Desa + Saldo Awal di Pengaturan Desa (Admin) |
+| Menu Transaksi meredup & ada peringatan | Data desa belum lengkap | Isi Nama Desa + Saldo Awal di Pengaturan Desa (Admin) |
 | "Saldo tidak mencukupi" | Pengeluaran > saldo saat ini | Catat pemasukan dulu / kurangi nominal |
 | "Kategori nonaktif" | Kategori dimatikan | Pilih kategori lain atau aktifkan kembali (Admin) |
 | Laporan kosong | Periode tidak ada transaksi | Periksa rentang tanggal |
+| Ekspor dibatalkan (tidak ada file) | Dialog ditutup tanpa menekan Simpan | Ulangi ekspor, pilih lokasi lalu tekan **Simpan** |
+| File Explorer tidak terbuka setelah ekspor | Izin/keterbatasan OS | File **tetap tersimpan**; buka manual dari lokasi yang ditampilkan di toast |
 | Login ditolak | Password salah / akun nonaktif | Admin reset password; periksa status akun |
 | Grafik tidak tampil | Gangguan render | Periksa log di `%LOCALAPPDATA%\KasDesa\logs\` |
 | Aplikasi error | — | Laporkan isi log terakhir ke Admin/developer |

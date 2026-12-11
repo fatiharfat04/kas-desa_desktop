@@ -120,7 +120,7 @@ desktop-kas-desa/
 │   ├── login_view.py
 │   ├── main_view.py
 │   ├── dashboard_view.py
-│   ├── transaction_view.py   # halaman Pemasukan & Pengeluaran
+│   ├── transaction_view.py   # halaman Transaksi (Pemasukan + Pengeluaran)
 │   ├── category_view.py
 │   ├── balance_view.py
 │   ├── report_view.py
@@ -297,8 +297,7 @@ flowchart TB
     subgraph Main["Main Window 1366x768"]
         subgraph SB["Sidebar 230px — #14532D"]
             S1[Dashboard]
-            S2[Pemasukan]
-            S3[Pengeluaran]
+            S2[Transaksi - Pemasukan & Pengeluaran]
             S4[Kategori]
             S5[Saldo Kas]
             S6[Laporan]
@@ -333,25 +332,28 @@ flowchart TB
     end
 ```
 
-### 7.4 Halaman Transaksi (Pemasukan/Pengeluaran)
+### 7.4 Halaman Transaksi (Pemasukan + Pengeluaran digabung)
 
 ```mermaid
 flowchart TB
-    subgraph TX["Halaman Pemasukan / Pengeluaran"]
-        H1[Judul + Tombol Tambah]
-        F1[Cari...] --- F2[Dari tanggal] --- F3[Sampai tanggal] --- F4[Kategori ▾]
-        TBL[Tabel: Kode, Tanggal, Kategori, Sumber/Penerima, Keterangan, Nominal, Aksi]
+    subgraph TX["Halaman Transaksi"]
+        H1[Judul + Tombol + Tambah Transaksi]
+        F1[Cari...] --- F2[Dari tanggal] --- F3[Sampai tanggal] --- F4[Tipe ▾] --- F5[Kategori ▾] --- F6[Status ▾]
+        TBL[Tabel: Tipe, Kode, Tanggal, Kategori, Sumber/Penerima, Keterangan, Nominal, Status]
         PG[Pagination]
         H1 --- F1 --- TBL --- PG
     end
 ```
+
+Menu sidebar hanya satu item **Transaksi** — tipe dipilih lewat filter
+daftar dan lewat form tambah (bukan lewat menu terpisah).
 
 ### 7.5 Form Dialog Transaksi
 
 ```mermaid
 flowchart TB
     subgraph FD["Dialog Form Transaksi"]
-        A1[Tanggal] --- A2[Kategori ▾]
+        A0[Tipe Transaksi ▾ — mengubah kategori & label sumber] --- A1[Tanggal] --- A2[Kategori ▾]
         A3[Sumber / Penerima] --- A4[Nominal — format Rupiah]
         A5[Keterangan] --- A6[Metode Pembayaran ▾]
         A7[Nomor Bukti] --- A8[Batal] --- A9[Simpan]
@@ -365,6 +367,9 @@ flowchart LR
     subgraph R["Laporan"]
         R1[Jenis laporan ▾] --- R2[Filter periode/kategori/tipe]
         R3[Preview tabel + ringkasan total & saldo] --- R4[Ekspor PDF] --- R5[Ekspor Excel]
+        R4 --> D[Dialog "Simpan sebagai…"]
+        R5 --> D
+        D --> E[File Explorer terbuka menunjuk file]
     end
 ```
 

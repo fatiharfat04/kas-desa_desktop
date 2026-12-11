@@ -23,18 +23,17 @@ Tidak memerlukan server, koneksi internet, atau integrasi sistem eksternal.
 | No | Fitur | Keterangan |
 |----|-------|------------|
 | 1 | Autentikasi | Login/logout, ganti password, sesi pengguna |
-| 2 | Pemasukan | CRUD, pencarian, filter tanggal/kategori |
-| 3 | Pengeluaran | CRUD, pencarian, filter tanggal/kategori |
-| 4 | Kategori | CRUD, aktif/nonaktif, proteksi histori |
-| 5 | Saldo Kas | Saldo awal, saldo akhir, rincian per periode |
-| 6 | Dashboard | Kartu ringkasan, grafik bulanan, transaksi terbaru |
-| 7 | Laporan | Pemasukan, pengeluaran, arus kas, rekap kategori/bulanan/tahunan |
-| 8 | Ekspor | PDF (ReportLab) dan Excel (OpenPyXL) |
-| 9 | Manajemen Pengguna | CRUD pengguna, role, aktif/nonaktif, reset password (Admin) |
-| 10 | Audit Log | Pencatatan aktivitas penting (hanya Admin) |
-| 11 | Backup & Restore | Backup/restore SQLite dengan validasi (Admin) |
-| 12 | Pengaturan Desa | Identitas desa, saldo awal |
-| 13 | Packaging | Executable Windows via PyInstaller |
+| 2 | Transaksi (Pemasukan & Pengeluaran) | Satu halaman & satu form: CRUD, pencarian, filter tipe/tanggal/kategori |
+| 3 | Kategori | CRUD, aktif/nonaktif, proteksi histori |
+| 4 | Saldo Kas | Saldo awal, saldo akhir, rincian per periode |
+| 5 | Dashboard | Kartu ringkasan, grafik bulanan, transaksi terbaru |
+| 6 | Laporan | Pemasukan, pengeluaran, arus kas, rekap kategori/bulanan/tahunan |
+| 7 | Ekspor | PDF (ReportLab) dan Excel (OpenPyXL) |
+| 8 | Manajemen Pengguna | CRUD pengguna, role, aktif/nonaktif, reset password (Admin) |
+| 9 | Audit Log | Pencatatan aktivitas penting (hanya Admin) |
+| 10 | Backup & Restore | Backup/restore SQLite dengan validasi (Admin) |
+| 11 | Pengaturan Desa | Identitas desa, saldo awal |
+| 12 | Packaging | Executable Windows via PyInstaller |
 
 ### Batasan ruang lingkup (explicit non-goals)
 
@@ -171,6 +170,7 @@ bukan hanya dengan menyembunyikan tombol di UI.
 | FR-B11 | Transaksi harus dapat diedit atau dihapus/dibatalkan (void) sesuai kebijakan histori. |
 | FR-B12 | Input harus aman dari SQL injection (parameterized query/ORM). |
 | FR-B13 | **Gerbang onboarding:** selama nama desa belum diisi atau saldo awal masih 0, fitur pemasukan & pengeluaran dinonaktifkan (menu meredup + notif peringatan) dan pembuatan transaksi ditolak di service layer; otomatis aktif kembali setelah data desa + saldo awal lengkap. |
+| FR-B14 | **Satu halaman Transaksi:** pemasukan & pengeluaran dicatat lewat satu menu dan satu form tambah — tipe transaksi dipilih di dalam form (daftar kategori & label sumber/penerima menyesuaikan), bukan lewat menu sidebar terpisah. |
 
 ### FR-C — Kategori
 
@@ -218,6 +218,8 @@ bukan hanya dengan menyembunyikan tombol di UI.
 | FR-F5 | Export PDF memuat identitas desa, judul, periode, tanggal cetak, tabel, total, saldo, area tanda tangan (bukan tanda tangan digital palsu). |
 | FR-F6 | Export Excel memuat header, periode, data, format Rupiah, total, lebar kolom wajar, tanggal sebagai tipe tanggal Excel. |
 | FR-F7 | Hasil laporan wajib sama dengan perhitungan atas data yang sama di database. |
+| FR-F8 | **Filter & ekspor berfungsi di UI:** mengganti jenis laporan membangun ulang preview (tabel + ringkasan), tombol Ekspor PDF/Excel hanya aktif setelah laporan berhasil ditampilkan, dan ekspor menulis berkas nyata. |
+| FR-F9 | **Pengguna memilih lokasi ekspor:** tombol Ekspor membuka dialog "Simpan sebagai…" (default folder `exports\`), membatalkan berarti tidak ada file, dan setelah tersimpan File Explorer terbuka menunjuk file hasil ekspor. |
 
 ### FR-G — Pengguna
 
@@ -302,8 +304,8 @@ bukan hanya dengan menyembunyikan tombol di UI.
 |------|-----|
 | Actor | Bendahara, Admin |
 | Precondition | Pengguna login dengan hak akses |
-| Main flow | 1. Buka halaman Pemasukan → 2. Klik Tambah → 3. Isi form (tanggal, kategori INCOME, sumber, keterangan, nominal, metode, no. bukti) → 4. Sistem memvalidasi → 5. Sistem menyimpan atomik + kode transaksi unik → 6. Tabel & ringkasan ter-refresh → 7. Audit log terisi |
-| Alternate flow | 4a. Validasi gagal → tampilkan error per field, tidak ada data tersimpan; 3a. Saldo terpengaruh negatif → ditolak |
+| Main flow | 1. Buka halaman **Transaksi** → 2. Klik **+ Tambah Transaksi** → 3. Pilih tipe *Pemasukan* → 4. Isi form (tanggal, kategori INCOME, sumber, keterangan, nominal, metode, no. bukti) → 5. Sistem memvalidasi → 6. Sistem menyimpan atomik + kode transaksi unik `IN-…` → 7. Tabel & ringkasan ter-refresh → 8. Audit log terisi |
+| Alternate flow | 5a. Validasi gagal → tampilkan error per field, tidak ada data tersimpan; 4a. Saldo terpengaruh negatif → ditolak |
 | Postcondition | Transaksi tersimpan; saldo bertambah sebesar nominal |
 | Acceptance criteria | Data ada di SQLite; filter berfungsi; saldo benar |
 
@@ -313,7 +315,7 @@ bukan hanya dengan menyembunyikan tombol di UI.
 |------|-----|
 | Actor | Bendahara, Admin |
 | Precondition | Pengguna login dengan hak akses |
-| Main flow | 1. Buka halaman Pengeluaran → 2. Klik Tambah → 3. Isi form (tanggal, kategori EXPENSE, penerima, keterangan, nominal, metode, no. bukti) → 4. Sistem memvalidasi → 5. Cek saldo mencukupi → 6. Simpan atomik → 7. Refresh → 8. Audit log |
+| Main flow | 1. Buka halaman **Transaksi** → 2. Klik **+ Tambah Transaksi** → 3. Pilih tipe *Pengeluaran* (daftar kategori otomatis berpindah ke kategori EXPENSE) → 4. Isi form (tanggal, kategori EXPENSE, penerima, keterangan, nominal, metode, no. bukti) → 5. Sistem memvalidasi → 6. Cek saldo mencukupi → 7. Simpan atomik (`EXP-…`) → 8. Refresh → 9. Audit log |
 | Alternate flow | 5a. Saldo tidak mencukupi → tolak dengan pesan jelas; 4a. Validasi gagal → error per field |
 | Postcondition | Transaksi tersimpan; saldo berkurang |
 | Acceptance criteria | Saldo tidak pernah negatif; perubahan tercatat di audit log |
@@ -430,8 +432,8 @@ flowchart TD
 ```mermaid
 flowchart TD
     A([Mulai]) --> B[User login]
-    B --> C[Buka halaman Pemasukan]
-    C --> D[Klik Tambah Pemasukan]
+    B --> C[Buka halaman Transaksi]
+    C --> D[Tambah Transaksi - pilih tipe Pemasukan]
     D --> E[Isi form: tanggal, kategori, sumber, keterangan, nominal, metode, no bukti]
     E --> F{Validasi input}
     F -- Gagal --> F1[Tampilkan error per field]
@@ -456,8 +458,8 @@ flowchart TD
 ```mermaid
 flowchart TD
     A([Mulai]) --> B[User login]
-    B --> C[Buka halaman Pengeluaran]
-    C --> D[Klik Tambah Pengeluaran]
+    B --> C[Buka halaman Transaksi]
+    C --> D[Tambah Transaksi - pilih tipe Pengeluaran]
     D --> E[Isi form: tanggal, kategori, penerima, keterangan, nominal, metode, no bukti]
     E --> F{Validasi input}
     F -- Gagal --> F1[Tampilkan error per field]
@@ -562,8 +564,7 @@ flowchart TD
 | Fitur | Acceptance Criteria |
 |-------|---------------------|
 | Login | Login/logout berjalan; password di-hash; akun nonaktif ditolak; role membatasi operasi di service layer |
-| Pemasukan | CRUD berhasil; data tersimpan di SQLite; filter berfungsi; saldo bertambah benar |
-| Pengeluaran | CRUD berhasil; saldo tidak pernah negatif; audit log terisi |
+| Transaksi (Pemasukan & Pengeluaran) | CRUD kedua tipe lewat satu halaman/form; data tersimpan di SQLite; filter tipe/tanggal/kategori berfungsi; saldo bertambah benar & tidak pernah negatif; audit log terisi |
 | Kategori | CRUD + aktif/nonaktif; kategori terpakai tidak terhapus; histori tetap tampil |
 | Saldo | Dapat direkonsiliasi dengan seluruh transaksi; perubahan saldo awal diaudit |
 | Dashboard | Angka berasal dari DB; empty state; filter periode memperbarui grafik |

@@ -25,8 +25,9 @@ from theme import COLORS, FONTS, LAYOUT, create_emblem_image
 # (key, label, ikon, permission atau None)
 MENU_ITEMS = [
     ("dashboard", "Dashboard", "⊞", perms.PERM_DASHBOARD_VIEW),
-    ("income", "Pemasukan", "↙", perms.PERM_TRANSACTION_VIEW),
-    ("expense", "Pengeluaran", "↗", perms.PERM_TRANSACTION_VIEW),
+    # Pemasukan & Pengeluaran digabung dalam satu halaman Transaksi —
+    # tipe dipilih di dalam form tambah, bukan lewat menu terpisah.
+    ("transaction", "Transaksi", "⇄", perms.PERM_TRANSACTION_VIEW),
     ("category", "Kategori", "▤", perms.PERM_CATEGORY_VIEW),
     ("balance", "Saldo Kas", "⚖", perms.PERM_BALANCE_VIEW),
     ("report", "Laporan", "📄", perms.PERM_REPORT_VIEW),
@@ -39,7 +40,7 @@ MENU_ITEMS = [
 # Menu yang dinonaktifkan sementara selama gerbang onboarding aktif
 # (data desa + saldo awal belum lengkap). Klik tetap bisa menerima notif
 # peringatan — lihat Sidebar._navigate / on_gated.
-GATED_MENU_KEYS = ("income", "expense")
+GATED_MENU_KEYS = ("transaction",)
 
 
 class Sidebar(ctk.CTkFrame):

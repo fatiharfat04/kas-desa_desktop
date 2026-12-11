@@ -1,8 +1,13 @@
 """
-views/transaction_view.py — Halaman Pemasukan & Pengeluaran.
+views/transaction_view.py — Halaman Transaksi (Pemasukan & Pengeluaran).
 
-Fitur: daftar + pencarian + filter tanggal/kategori/status, tambah/ubah,
-batalkan (void), restore, hapus fisik (Admin, hanya VOID), pagination.
+Satu halaman untuk kedua tipe: tipe dipilih lewat filter daftar dan lewat
+form tambah — sidebar tidak lagi diisi menu Pemasukan & Pengeluaran
+terpisah.
+
+Fitur: daftar + pencarian + filter tipe/tanggal/kategori/status,
+tambah/ubah, batalkan (void), restore, hapus fisik (Admin, hanya VOID),
+pagination.
 """
 
 from __future__ import annotations
@@ -29,26 +34,34 @@ logger = get_logger("transaction_view")
 PAGE_SIZE = config.PAGE_SIZE
 
 TYPE_LABEL = {"INCOME": "Pemasukan", "EXPENSE": "Pengeluaran"}
+LABEL_TYPE = {"Pemasukan": "INCOME", "Pengeluaran": "EXPENSE"}
 SOURCE_LABEL = {
     "INCOME": "Sumber Pemasukan",
     "EXPENSE": "Penerima Pengeluaran",
 }
+SOURCE_LABEL_MERGED = "Sumber / Penerima"
 
 
 class TransactionPage(ctk.CTkFrame):
-    def __init__(self, parent, session: Session, transaction_type: str,
+    def __init__(self, parent, session: Session,
+                 transaction_type: str | None = None,
                  on_navigate: Callable[[str], None] | None = None,
                  **kwargs):
+        """`transaction_type=None` → halaman gabungan (Pemasukan +
+        Pengeluaran dalam satu form); selain itu → halaman bertipe tunggal."""
         super().__init__(parent, fg_color="#F8FAFC", **kwargs)
         self.session = session
         self.tx_type = transaction_type
-        self.label = TYPE_LABEL[transaction_type]
+        self.merged = transaction_type is None
+        self.label = "Transaksi" if self.merged else TYPE_LABEL[transaction_type]
         self.on_navigate = on_navigate
         self._gated = False
+        self._form: FormDialog | None = None
+        self._form_type: str | None = None
 
         self._filters = {
             "search": "", "start": None, "end": None,
-            "category_id": None, "status": None,
+            "category_id": None, "status": None, "type": transaction_type,
         }
         self._page = 0
         self._selected_id: int | None = None
@@ -58,6 +71,13 @@ class TransactionPage(ctk.CTkFrame):
     # ------------------------------------------------------------------ #
     # UI
     # ------------------------------------------------------------------ #
+
+    @property
+    def _add_colors(self) -> tuple[str, str]:
+        """Warna tombol Tambah (hijau untuk pemasukan/gabungan)."""
+        if self.merged or self.tx_type == "INCOME":
+            return "#16A34A", "#15803D"
+        return "#DC2626", "#B91C1C"
 
     def _build(self) -> None:
         # Header
@@ -73,8 +93,8 @@ class TransactionPage(ctk.CTkFrame):
             header,
             text=f"+ Tambah {self.label}",
             width=170, height=36,
-            fg_color="#16A34A" if self.tx_type == "INCOME" else "#DC2626",
-            hover_color="#15803D" if self.tx_type == "INCOME" else "#B91C1C",
+            fg_color=self._add_colors[0],
+            hover_color=self._add_colors[1],
             font=ctk.CTkFont(size=13, weight="bold"),
             command=self._on_add,
         )
@@ -148,13 +168,30 @@ class TransactionPage(ctk.CTkFrame):
             row=0, column=2, sticky="w", padx=(0, 6))
         self.entry_end = ctk.CTkEntry(inner, width=110, height=30,
                                       placeholder_text="dd/mm/yyyy")
-        self.entry_end.grid(row=1, column=2, sticky="w",
+        self.entry_end.grid(row=1, column=2, sticky="ew",
                             padx=(0, 4), pady=(3, 0))
+
+        # Kolom filter tipe — hanya pada halaman gabungan
+        col = 3
+        if self.merged:
+            ctk.CTkLabel(inner, text="Tipe", font=ctk.CTkFont(size=12),
+                         text_color="#64748B").grid(
+                row=0, column=col, sticky="w", padx=(8, 6))
+            self.combo_type = ctk.CTkOptionMenu(
+                inner, width=130, height=30,
+                values=["Semua Tipe", "Pemasukan", "Pengeluaran"],
+                fg_color="#FFFFFF", text_color="#1E293B",
+                button_color="#14532D", corner_radius=6,
+                command=lambda _v: self._apply_filter(),
+            )
+            self.combo_type.grid(row=1, column=col, sticky="w",
+                                 padx=(8, 8), pady=(3, 0))
+            col += 1
 
         # Baris 1 — kategori, status, aksi
         ctk.CTkLabel(inner, text="Kategori", font=ctk.CTkFont(size=12),
                      text_color="#64748B").grid(
-            row=0, column=3, sticky="w", padx=(12, 6))
+            row=0, column=col, sticky="w", padx=(12, 6))
         self.combo_category = ctk.CTkOptionMenu(
             inner, height=30,
             values=["Semua Kategori"],
@@ -162,13 +199,14 @@ class TransactionPage(ctk.CTkFrame):
             button_color="#14532D", corner_radius=6,
             command=lambda _v: self._apply_filter(),
         )
-        self.combo_category.grid(row=1, column=3, sticky="ew",
+        self.combo_category.grid(row=1, column=col, sticky="ew",
                                  padx=(12, 8), pady=(3, 0))
         self._category_map: dict[str, int | None] = {"Semua Kategori": None}
+        col += 1
 
         ctk.CTkLabel(inner, text="Status", font=ctk.CTkFont(size=12),
                      text_color="#64748B").grid(
-            row=0, column=4, sticky="w", padx=(0, 6))
+            row=0, column=col, sticky="w", padx=(0, 6))
         self.combo_status = ctk.CTkOptionMenu(
             inner, width=140, height=30,
             values=["Semua Status", "Aktif", "Dibatalkan"],
@@ -176,19 +214,21 @@ class TransactionPage(ctk.CTkFrame):
             button_color="#14532D", corner_radius=6,
             command=lambda _v: self._apply_filter(),
         )
-        self.combo_status.grid(row=1, column=4, sticky="w",
+        self.combo_status.grid(row=1, column=col, sticky="w",
                                padx=(0, 12), pady=(3, 0))
+        col += 1
 
         ctk.CTkButton(
             inner, text="Terapkan", width=90, height=30,
             fg_color="#14532D", hover_color="#166534",
             command=self._apply_filter,
-        ).grid(row=1, column=5, sticky="e", padx=(0, 6), pady=(3, 0))
+        ).grid(row=1, column=col, sticky="e", padx=(0, 6), pady=(3, 0))
+        col += 1
         ctk.CTkButton(
             inner, text="Reset", width=70, height=30,
             fg_color="#E2E8F0", text_color="#1E293B", hover_color="#CBD5E1",
             command=self._reset_filter,
-        ).grid(row=1, column=6, sticky="e", pady=(3, 0))
+        ).grid(row=1, column=col, sticky="e", pady=(3, 0))
 
         # Ringkasan
         self.label_summary = ctk.CTkLabel(
@@ -202,23 +242,31 @@ class TransactionPage(ctk.CTkFrame):
                                    border_width=1, border_color="#E2E8F0")
         table_frame.pack(fill="both", expand=True, padx=24, pady=(0, 6))
 
+        columns = []
+        if self.merged:
+            columns.append({"id": "type", "title": "Tipe", "width": 95,
+                            "anchor": "center"})
+        columns += [
+            {"id": "code", "title": "Kode", "width": 155},
+            {"id": "date", "title": "Tanggal", "width": 95,
+             "anchor": "center"},
+            {"id": "category", "title": "Kategori", "width": 165},
+            {"id": "source",
+             "title": (SOURCE_LABEL_MERGED if self.merged
+                       else SOURCE_LABEL[self.tx_type]),
+             "width": 180},
+            {"id": "desc", "title": "Keterangan", "width": 220},
+            {"id": "method", "title": "Metode", "width": 90,
+             "anchor": "center"},
+            {"id": "amount", "title": "Nominal", "width": 140,
+             "anchor": "e"},
+            {"id": "status", "title": "Status", "width": 95,
+             "anchor": "center"},
+        ]
+
         self.table = DataTable(
             table_frame,
-            columns=[
-                {"id": "code", "title": "Kode", "width": 155},
-                {"id": "date", "title": "Tanggal", "width": 95,
-                 "anchor": "center"},
-                {"id": "category", "title": "Kategori", "width": 165},
-                {"id": "source", "title": SOURCE_LABEL[self.tx_type],
-                 "width": 180},
-                {"id": "desc", "title": "Keterangan", "width": 220},
-                {"id": "method", "title": "Metode", "width": 90,
-                 "anchor": "center"},
-                {"id": "amount", "title": "Nominal", "width": 140,
-                 "anchor": "e"},
-                {"id": "status", "title": "Status", "width": 95,
-                 "anchor": "center"},
-            ],
+            columns=columns,
             height=14,
             empty_text=f"Belum ada data {self.label.lower()}.",
             on_select=self._on_select,
@@ -313,9 +361,8 @@ class TransactionPage(ctk.CTkFrame):
             self.gate_banner.pack_forget()
             self.btn_add.configure(
                 state="normal",
-                fg_color=("#16A34A" if self.tx_type == "INCOME" else "#DC2626"),
-                hover_color=("#15803D" if self.tx_type == "INCOME"
-                             else "#B91C1C"),
+                fg_color=self._add_colors[0],
+                hover_color=self._add_colors[1],
                 text_color="#FFFFFF",
             )
 
@@ -330,10 +377,17 @@ class TransactionPage(ctk.CTkFrame):
         self._load_categories()
         self._load_table()
 
+    def _filter_type(self) -> str | None:
+        """Tipe yang sedang difilter; None = seluruh tipe (gabungan)."""
+        if not self.merged:
+            return self.tx_type
+        return LABEL_TYPE.get(self.combo_type.get())
+
     def _load_categories(self) -> None:
         try:
             cats = category_service.list_categories(
-                self.session, transaction_type=self.tx_type, active_only=True
+                self.session, transaction_type=self._filter_type(),
+                active_only=True,
             )
         except AppError as exc:
             show_toast(self, exc.user_message, "error")
@@ -354,11 +408,13 @@ class TransactionPage(ctk.CTkFrame):
         self._filters["category_id"] = self._category_map.get(
             self.combo_category.get()
         )
+        self._filters["type"] = self._filter_type()
+        type_arg = self._filters["type"] or "ALL"
 
         try:
             rows, total = transaction_service.list_transactions(
                 self.session,
-                self.tx_type,
+                type_arg,
                 start=self._filters["start"],
                 end=self._filters["end"],
                 category_id=self._filters["category_id"],
@@ -375,7 +431,10 @@ class TransactionPage(ctk.CTkFrame):
         table_rows = []
         for t in rows:
             status = "Aktif" if t.status == "ACTIVE" else "Dibatalkan"
-            table_rows.append((
+            values = []
+            if self.merged:
+                values.append(TYPE_LABEL[t.transaction_type])
+            values += [
                 t.transaction_code,
                 format_date(t.transaction_date),
                 t.category.name if t.category else "-",
@@ -384,28 +443,23 @@ class TransactionPage(ctk.CTkFrame):
                 t.payment_method or "-",
                 format_rupiah(t.amount),
                 status,
-            ))
+            ]
+            table_rows.append(tuple(values))
         self.table.set_rows(table_rows, item_ids=[t.id for t in rows])
 
         # Ringkasan total (seluruh hasil filter, bukan hanya halaman ini)
         try:
             all_rows, _ = transaction_service.list_transactions(
-                self.session, self.tx_type,
+                self.session, type_arg,
                 start=self._filters["start"], end=self._filters["end"],
                 category_id=self._filters["category_id"],
                 search=self._filters["search"] or None,
                 status=self._filters["status"],
             )
-            total_amount = sum(r.amount for r in all_rows)
         except AppError:
-            total_amount = 0
             all_rows = []
 
-        sign = "+" if self.tx_type == "INCOME" else "−"
-        self.label_summary.configure(
-            text=f"{len(all_rows)} transaksi · Total {self.label.lower()}: "
-                 f"{sign} {format_rupiah(total_amount)}"
-        )
+        self.label_summary.configure(text=self._summary_text(all_rows))
 
         pages = max((total + PAGE_SIZE - 1) // PAGE_SIZE, 1)
         self.label_page.configure(text=f"Hal {self._page + 1} / {pages}")
@@ -417,6 +471,24 @@ class TransactionPage(ctk.CTkFrame):
         )
         self._selected_id = None
         self._update_action_buttons()
+
+    def _summary_text(self, all_rows: list) -> str:
+        """Ringkasan halaman — pada mode gabungan menampilkan kedua tipe."""
+        if self.merged and self._filters["type"] is None:
+            inc = sum(r.amount for r in all_rows
+                      if r.transaction_type == "INCOME")
+            exp = sum(r.amount for r in all_rows
+                      if r.transaction_type == "EXPENSE")
+            return (f"{len(all_rows)} transaksi · "
+                    f"Pemasukan: + {format_rupiah(inc)} · "
+                    f"Pengeluaran: − {format_rupiah(exp)}")
+
+        total_amount = sum(r.amount for r in all_rows)
+        sign = "+"
+        if (self._filters["type"] or self.tx_type) == "EXPENSE":
+            sign = "−"
+        return (f"{len(all_rows)} transaksi · Total {self.label.lower()}: "
+                f"{sign} {format_rupiah(total_amount)}")
 
     def _apply_filter(self) -> None:
         search = self.entry_search.get().strip()
@@ -433,6 +505,10 @@ class TransactionPage(ctk.CTkFrame):
             show_toast(self, "Tanggal awal melebihi tanggal akhir", "error")
             return
 
+        # Ganti tipe → daftar kategori ikut menyesuaikan
+        if self.merged and self._filter_type() != self._filters.get("type"):
+            self._load_categories()
+
         self._filters.update(search=search, start=start, end=end)
         self._page = 0
         self._load_table()
@@ -441,11 +517,15 @@ class TransactionPage(ctk.CTkFrame):
         self.entry_search.delete(0, "end")
         self.entry_start.delete(0, "end")
         self.entry_end.delete(0, "end")
+        if self.merged:
+            self.combo_type.set("Semua Tipe")
         self.combo_category.set("Semua Kategori")
         self.combo_status.set("Semua Status")
+        self._load_categories()
         self._filters = {
             "search": "", "start": None, "end": None,
             "category_id": None, "status": None,
+            "type": self._filter_type(),
         }
         self._page = 0
         self._load_table()
@@ -498,8 +578,22 @@ class TransactionPage(ctk.CTkFrame):
     # ------------------------------------------------------------------ #
 
     def _form_fields(self, tx=None) -> list[dict]:
+        # Tipe hanya dipilih saat MENAMBAH pada mode gabungan — saat
+        # mengubah, tipe sudah melekat pada transaksi yang bersangkutan.
+        form_type = self.tx_type
+        type_values: list[str] = []
+        if self.merged:
+            if tx is not None:
+                form_type = tx.transaction_type
+                type_values = [TYPE_LABEL[form_type]]
+            else:
+                filtered = TYPE_LABEL.get(self._filters.get("type") or "")
+                form_type = LABEL_TYPE.get(filtered, "INCOME")
+                type_values = ["Pemasukan", "Pengeluaran"]
+        self._form_type = form_type
+
         cats = category_service.list_categories(
-            self.session, transaction_type=self.tx_type, active_only=True
+            self.session, transaction_type=form_type, active_only=True
         )
         cat_names = [c.name for c in cats]
         cat_by_name = {c.name: c.id for c in cats}
@@ -512,7 +606,18 @@ class TransactionPage(ctk.CTkFrame):
 
         self._cat_by_name = cat_by_name
 
-        return [
+        fields: list[dict] = []
+        if self.merged:
+            type_field = {
+                "key": "tipe", "label": "Tipe Transaksi", "type": "combo",
+                "values": type_values, "default": TYPE_LABEL[form_type],
+                "required": True,
+            }
+            if tx is None:
+                type_field["on_change"] = self._on_form_type_change
+            fields.append(type_field)
+
+        fields += [
             {"key": "transaction_date", "label": "Tanggal Transaksi",
              "type": "text", "required": True,
              "placeholder": "dd/mm/yyyy",
@@ -521,7 +626,8 @@ class TransactionPage(ctk.CTkFrame):
             {"key": "category", "label": "Kategori", "type": "combo",
              "values": cat_names, "default": default_cat, "required": True},
             {"key": "source_or_recipient",
-             "label": SOURCE_LABEL[self.tx_type],
+             "label": (SOURCE_LABEL_MERGED if self.merged
+                       else SOURCE_LABEL[form_type]),
              "type": "text", "required": True, "max_len": 120,
              "default": tx.source_or_recipient if tx else ""},
             {"key": "amount", "label": "Nominal (Rp)", "type": "text",
@@ -537,6 +643,35 @@ class TransactionPage(ctk.CTkFrame):
             {"key": "receipt_number", "label": "Nomor Bukti", "type": "text",
              "default": (tx.receipt_number or "") if tx else ""},
         ]
+        return fields
+
+    def _on_form_type_change(self, label: str) -> None:
+        """Tipe berubah di form tambah → kategori & label sumber ikut."""
+        tt = LABEL_TYPE.get(label)
+        if tt is None or self._form is None:
+            return
+        self._form_type = tt
+        cats = category_service.list_categories(
+            self.session, transaction_type=tt, active_only=True
+        )
+        names = [c.name for c in cats]
+        self._cat_by_name = {c.name: c.id for c in cats}
+
+        cat_combo = self._form._combos.get("category")
+        if cat_combo is not None:
+            cat_combo.configure(values=names)
+            var = self._form._vars.get("category")
+            if var is not None and var.get() not in names:
+                var.set(names[0] if names else "")
+
+        src_label = self._form._labels.get("source_or_recipient")
+        if src_label is not None:
+            src_label.configure(text=f"{SOURCE_LABEL[tt]} *")
+
+    def _open_form(self, dlg: FormDialog) -> None:
+        self._form = dlg
+        self.winfo_toplevel().wait_window(dlg)
+        self._form = None
 
     def _on_add(self) -> None:
         if self._gated:
@@ -548,18 +683,23 @@ class TransactionPage(ctk.CTkFrame):
             fields=self._form_fields(),
             submit_text="Simpan",
         )
-        self.winfo_toplevel().wait_window(dlg)
+        self._open_form(dlg)
         if not dlg.result:
             return
 
+        tx_type = self.tx_type
+        if self.merged:
+            tx_type = LABEL_TYPE.get(dlg.values.get("tipe", ""),
+                                     self._form_type or "INCOME")
         values = self._to_service_values(dlg.values)
         try:
             tx = transaction_service.create_transaction(
-                self.session, values, self.tx_type
+                self.session, values, tx_type
             )
             show_toast(
                 self,
-                f"{self.label} {tx.transaction_code} berhasil disimpan",
+                f"{TYPE_LABEL[tx.transaction_type]} "
+                f"{tx.transaction_code} berhasil disimpan",
                 "success",
             )
             self.refresh()
@@ -580,7 +720,7 @@ class TransactionPage(ctk.CTkFrame):
             fields=self._form_fields(tx),
             submit_text="Simpan Perubahan",
         )
-        self.winfo_toplevel().wait_window(dlg)
+        self._open_form(dlg)
         if not dlg.result:
             return
 

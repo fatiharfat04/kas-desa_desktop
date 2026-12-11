@@ -6,6 +6,8 @@ preview, ekspor PDF & Excel.
 from __future__ import annotations
 
 import datetime as dt
+from pathlib import Path
+from tkinter import filedialog
 
 import customtkinter as ctk
 
@@ -18,6 +20,7 @@ from core.logging_config import get_logger
 from services import category_service, export_service, report_service
 from utils.currency import format_rupiah
 from utils.date_format import format_date, format_date_id, parse_date
+from utils.paths import reveal_in_explorer
 
 logger = get_logger("report_view")
 
@@ -27,6 +30,8 @@ class ReportView(ctk.CTkFrame):
         super().__init__(parent, fg_color="#F8FAFC", **kwargs)
         self.session = session
         self._report = None
+        # Jenis laporan yang sedang dipilih — menentukan filter kategori.
+        self._report_kind = "income"
         self._build()
 
     def _build(self) -> None:
@@ -60,6 +65,7 @@ class ReportView(ctk.CTkFrame):
                     for k in report_service.REPORT_TYPES],
             fg_color="#FFFFFF", text_color="#1E293B",
             button_color="#14532D", corner_radius=6,
+            command=self._on_type_change,
         )
         self.combo_type.grid(row=1, column=0, sticky="w",
                              padx=(0, 12), pady=(3, 0))
@@ -85,17 +91,19 @@ class ReportView(ctk.CTkFrame):
                             padx=(0, 8), pady=(3, 0))
 
         # Baris 1 — kategori + tombol tampilkan
-        ctk.CTkLabel(inner, text="Kategori", font=ctk.CTkFont(size=12),
+        ctk.CTkLabel(inner, text="Kategori",
+                     font=ctk.CTkFont(size=12),
                      text_color="#64748B").grid(row=2, column=0,
                                                 sticky="w",
                                                 padx=(0, 8), pady=(10, 0))
+        self.label_category = inner.winfo_children()[-1]
         self.combo_category = ctk.CTkOptionMenu(
             inner, height=32,
             values=["Semua Kategori"],
             fg_color="#FFFFFF", text_color="#1E293B",
             button_color="#14532D", corner_radius=6,
         )
-        self.combo_category.grid(row=3, column=0, sticky="w",
+        self.combo_category.grid(row=3, column=0, sticky="ew",
                                  padx=(0, 12), pady=(3, 0))
         self._cat_map: dict[str, int | None] = {"Semua Kategori": None}
 
@@ -159,19 +167,11 @@ class ReportView(ctk.CTkFrame):
     # ------------------------------------------------------------------ #
 
     def refresh(self) -> None:
-        try:
-            cats = category_service.list_categories(
-                self.session, include_inactive=True
-            )
-        except AppError:
-            return
-        names = ["Semua Kategori"] + [c.name for c in cats]
-        self._cat_map = {"Semua Kategori": None}
-        for c in cats:
-            self._cat_map[c.name] = c.id
-        self.combo_category.configure(values=names)
-        if self.combo_category.get() not in names:
-            self.combo_category.set("Semua Kategori")
+        self._reload_categories()
+
+    # ------------------------------------------------------------------ #
+    # Filter jenis & kategori
+    # ------------------------------------------------------------------ #
 
     def _selected_report_key(self) -> str:
         title = self.combo_type.get()
@@ -179,6 +179,53 @@ class ReportView(ctk.CTkFrame):
             if t == title:
                 return key
         return "income"
+
+    def _on_type_change(self, title: str) -> None:
+        """Ganti jenis laporan → isi ulang filter kategori yang relevan."""
+        if self.combo_type.get() != title:
+            self.combo_type.set(title)
+        for key, t in report_service.REPORT_TYPES.items():
+            if t == title:
+                self._report_kind = key
+                break
+        else:
+            self._report_kind = "income"
+        self._reload_categories()
+
+    def _reload_categories(self) -> None:
+        """Isi combo kategori sesuai jenis laporan terpilih.
+
+        Pemasukan hanya menawarkan kategori pemasukan, pengeluaran hanya
+        kategori pengeluaran; 'Ringkasan Saldo' tak punya rincian per
+        kategori sehingga filter dinonaktifkan.
+        """
+        kind = getattr(self, "_report_kind", "income")
+        supports_category = kind != "balance"
+        self.combo_category.configure(
+            state="normal" if supports_category else "disabled"
+        )
+        if not supports_category:
+            self.combo_category.set("Semua Kategori")
+            self._cat_map = {"Semua Kategori": None}
+            return
+
+        tx_type = {"income": "INCOME", "expense": "EXPENSE"}.get(kind)
+        try:
+            cats = category_service.list_categories(
+                self.session,
+                transaction_type=tx_type,
+                active_only=True,
+            )
+        except AppError:
+            return
+
+        names = ["Semua Kategori"] + [c.name for c in cats]
+        self._cat_map = {"Semua Kategori": None}
+        for c in cats:
+            self._cat_map[c.name] = c.id
+        self.combo_category.configure(values=names)
+        if self.combo_category.get() not in names:
+            self.combo_category.set("Semua Kategori")
 
     def _generate(self) -> None:
         start = parse_date(self.entry_start.get())
@@ -206,7 +253,15 @@ class ReportView(ctk.CTkFrame):
             return
 
         self._report = report
-        self._render(report)
+        try:
+            self._render(report)
+        except Exception:
+            # Render gagal → laporan tetap dianggap gagal (jangan biarkan
+            # tombol ekspor menyala untuk laporan yang tak tampil).
+            logger.exception("Gagal merender laporan")
+            self._report = None
+            show_toast(self, "Gagal menampilkan laporan", "error")
+            return
         show_toast(self, f"{report.title} berhasil dibuat", "success")
 
     def _render(self, report) -> None:
@@ -232,10 +287,14 @@ class ReportView(ctk.CTkFrame):
         for row in report.rows:
             values = []
             for c in report.columns:
-                key, val = c["key"], row.get(key, "")
-                if key in money_keys:
+                # `col_key` dipisah dari `key` — penugasan gabungan
+                # `key, val = ...` membuat `key` jadi variabel lokal fungsi
+                # sehingga pembacaannya jatuh ke UnboundLocalError.
+                col_key = c["key"]
+                val = row.get(col_key, "")
+                if col_key in money_keys:
                     values.append(format_rupiah(int(val or 0)))
-                elif key == "date" and isinstance(val, dt.date):
+                elif col_key == "date" and isinstance(val, dt.date):
                     values.append(format_date(val))
                 else:
                     values.append(str(val))
@@ -285,13 +344,39 @@ class ReportView(ctk.CTkFrame):
 
     # ------------------------------------------------------------------ #
 
+    def _ask_save_path(self, ext: str) -> Path | None:
+        """Dialog "Simpan sebagai ..." untuk hasil ekspor laporan.
+
+        Default: folder exports (lihat utils.paths.get_export_dir) dengan
+        nama bawaan laporan, sehingga pengguna bebas memilih lokasi
+        penyimpanan. Mengembalikan None bila pengguna membatalkan.
+        """
+        default = export_service.default_export_path(self._report, ext)
+        label = "PDF" if ext == "pdf" else "Excel"
+        chosen = filedialog.asksaveasfilename(
+            parent=self.winfo_toplevel(),
+            title="Simpan laporan sebagai…",
+            initialdir=str(default.parent),
+            initialfile=default.name,
+            defaultextension=f".{ext}",
+            filetypes=[(f"Dokumen {label}", f"*.{ext}"),
+                       ("Semua file", "*.*")],
+        )
+        return Path(chosen) if chosen else None
+
     def _export_pdf(self) -> None:
         if self._report is None:
             return
         try:
-            path = export_service.export_pdf(self.session, self._report)
-            show_toast(self, f"PDF tersimpan: {path.name}", "success",
+            target = self._ask_save_path("pdf")
+            if target is None:
+                show_toast(self, "Ekspor PDF dibatalkan", "info")
+                return
+            path = export_service.export_pdf(self.session, self._report,
+                                             target)
+            show_toast(self, f"PDF tersimpan: {path}", "success",
                        duration_ms=5000)
+            reveal_in_explorer(path)
         except AppError as exc:
             show_toast(self, exc.user_message, "error")
         except Exception:
@@ -302,9 +387,15 @@ class ReportView(ctk.CTkFrame):
         if self._report is None:
             return
         try:
-            path = export_service.export_excel(self.session, self._report)
-            show_toast(self, f"Excel tersimpan: {path.name}", "success",
+            target = self._ask_save_path("xlsx")
+            if target is None:
+                show_toast(self, "Ekspor Excel dibatalkan", "info")
+                return
+            path = export_service.export_excel(self.session, self._report,
+                                               target)
+            show_toast(self, f"Excel tersimpan: {path}", "success",
                        duration_ms=5000)
+            reveal_in_explorer(path)
         except AppError as exc:
             show_toast(self, exc.user_message, "error")
         except Exception:

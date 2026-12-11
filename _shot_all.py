@@ -14,7 +14,7 @@ PY = ROOT / ".venv" / "Scripts" / "python.exe"
 SHOT = ROOT / "_ui_shot.py"
 
 PAGES = [
-    "dashboard", "income", "expense", "category", "balance", "report",
+    "dashboard", "transaction", "category", "balance", "report",
     "user", "audit", "backup", "settings", "login", "login_setup",
 ]
 
