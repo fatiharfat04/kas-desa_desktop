@@ -78,6 +78,9 @@ Keputusan penting (lihat `docs/02-system-design.md`):
 - Jendela utama boleh diperbesar/dimaksimalkan, tetapi ukuran awal di
   `theme.LAYOUT` menjadi batas minimum agar tata letak tetap utuh.
   Jendela login tetap berukuran tetap.
+- Profil akun berada di bawah sidebar; menu Ganti Password dan Logout
+  terbuka ke atas, selebar profil, dengan animasi panah dan menu. Logout
+  tetap memakai dialog konfirmasi.
 
 ## 5. Jebakan yang Pernah Terjadi (baca dulu!)
 

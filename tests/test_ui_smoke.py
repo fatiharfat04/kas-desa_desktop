@@ -75,6 +75,7 @@ def test_main_window_builds():
     import tempfile
 
     os.environ["KAS_DESA_DATA_DIR"] = tempfile.mkdtemp(prefix="kasdesa_gui_")
+    app = None
     try:
         from database.initialization import initialize_database
 
@@ -87,16 +88,93 @@ def test_main_window_builds():
 
         import customtkinter as ctk
 
-        from theme import LAYOUT
+        from theme import COLORS, LAYOUT
         from views.main_view import MainView
 
         app = ctk.CTk()
         app.withdraw()
         view = MainView(app, sess, on_logout=lambda: None)
+        app.deiconify()
+        app.update()
         app.update_idletasks()
         assert app.resizable() == (True, True)
         assert (app._min_width, app._min_height) == (
             LAYOUT["window_min_width"], LAYOUT["window_min_height"]
+        )
+
+        sidebar = view.sidebar
+        assert sidebar.on_change_password == view._change_password
+        assert sidebar.on_logout == view.handle_logout
+        assert not hasattr(view.topbar, "_profile")
+
+        trigger = sidebar._account_trigger
+        trigger_labels = [
+            child
+            for child in trigger.winfo_children()
+            if isinstance(child, ctk.CTkLabel)
+        ]
+        assert trigger._canvas.cget("cursor") == "hand2"
+        assert sidebar._arrow_canvas.cget("cursor") == "hand2"
+        assert all(
+            label._label.cget("cursor") == "hand2"
+            for label in trigger_labels
+        )
+
+        from types import SimpleNamespace
+
+        sidebar._on_account_pointer_change(
+            SimpleNamespace(
+                x_root=trigger.winfo_rootx() + trigger.winfo_width() // 2,
+                y_root=trigger.winfo_rooty() + trigger.winfo_height() // 2,
+            )
+        )
+        assert trigger.cget("fg_color") == COLORS["primary_hover"]
+        assert sidebar._arrow_canvas.cget("background") == COLORS["primary_hover"]
+        sidebar._on_account_pointer_change(
+            SimpleNamespace(
+                x_root=trigger.winfo_rootx() - 1,
+                y_root=trigger.winfo_rooty() - 1,
+            )
+        )
+        assert trigger.cget("fg_color") == COLORS["primary_active"]
+
+        other_click_binding = app.bind_all(
+            "<Button-1>", lambda _event: None, add="+"
+        )
+        sidebar._toggle_account_menu()
+        app.after(300, app.quit)
+        app.mainloop()
+        account_menu = sidebar._menu
+        assert account_menu is not None
+        assert account_menu.master is app
+        assert account_menu.winfo_width() == sidebar._account_trigger.winfo_width()
+        assert (
+            account_menu.winfo_rooty() + account_menu.winfo_height()
+            <= sidebar._account_trigger.winfo_rooty()
+        )
+        assert sidebar._menu_state == "open"
+        assert abs(sidebar._arrow_angle) < 0.01
+        menu_labels = {
+            child.cget("text")
+            for child in account_menu.winfo_children()
+            if isinstance(child, ctk.CTkButton)
+        }
+        assert menu_labels == {"  Ganti Password", "  Logout"}
+
+        sidebar._close_on_outside_click(
+            SimpleNamespace(
+                x_root=app.winfo_rootx() + app.winfo_width() - 10,
+                y_root=app.winfo_rooty() + 100,
+            )
+        )
+        assert sidebar._menu_state == "closing"
+        app.after(200, app.quit)
+        app.mainloop()
+        assert sidebar._menu is None
+        assert sidebar._outside_click_bind_id is None
+        assert abs(sidebar._arrow_angle - 3.141592653589793) < 0.01
+        assert other_click_binding in app.tk.call(
+            "bind", "all", "<Button-1>"
         )
 
         # Navigasi ke semua halaman harus berhasil memuat
@@ -106,9 +184,15 @@ def test_main_window_builds():
             view.navigate(key)
             assert view._current == key, f"navigate({key}) gagal"
 
-        app.destroy()
+        sidebar._toggle_account_menu()
+        sidebar.destroy()
+        assert sidebar._menu is None
+        assert sidebar._outside_click_bind_id is None
+
         auth_service.logout()
     finally:
+        if app is not None:
+            app.destroy()
         from database.connection import dispose_engine
 
         dispose_engine()
