@@ -4,6 +4,18 @@ Seluruh perubahan signifikan pada **Sistem Informasi Keuangan Kas Desa**.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/) (versi
 semantik longgar).
 
+## [Belum dirilis]
+
+### Pengaturan Logo Desa
+
+- Admin dapat memilih gambar lokal atau contoh lambang, mengatur gaya,
+  dan melihat pratinjau sebelum menyimpan. Bilah samping dan laporan
+  PDF/Excel dapat diatur secara terpisah.
+- Skema SQLite versi 2 menyimpan logo di profil desa. Migrasi otomatis
+  juga berlaku saat memulihkan cadangan lama. Audit Log mencatat
+  penyimpanan dan pengembalian logo ke bawaan.
+- Paket PyInstaller Windows menyertakan aset, TkDND dan perender SVG lokal.
+
 ## [1.0.3] — 2026-12-11
 
 ### Diubah (satu halaman Transaksi — Pemasukan + Pengeluaran)

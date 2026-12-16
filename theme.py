@@ -132,7 +132,7 @@ def create_emblem_image(size: tuple[int, int] = (40, 40)) -> ctk.CTkImage:
     Berkas aset boleh tidak ada (mis. build tanpa data) — aplikasi tetap
     jalan memakai lambang hasil gambar PIL.
     """
-    pil_img = _load_emblem_pil()
+    pil_img = load_emblem_pil()
     if pil_img.size != tuple(size):
         pil_img = pil_img.resize(size, Image.Resampling.LANCZOS)
 
@@ -140,7 +140,7 @@ def create_emblem_image(size: tuple[int, int] = (40, 40)) -> ctk.CTkImage:
     return ctk.CTkImage(light_image=pil_img.copy(), size=size)
 
 
-def _load_emblem_pil() -> Image.Image:
+def load_emblem_pil() -> Image.Image:
     cached = _PIL_CACHE.get("emblem")
     if cached is not None:
         return cached

@@ -20,7 +20,9 @@ from typing import Callable
 import customtkinter as ctk
 
 from core import permissions as perms
-from theme import COLORS, FONTS, LAYOUT, create_emblem_image
+from services import settings_service
+from theme import COLORS, FONTS, LAYOUT
+from utils.logo import render_logo
 
 # (key, label, ikon, permission atau None)
 MENU_ITEMS = [
@@ -82,7 +84,7 @@ class Sidebar(ctk.CTkFrame):
         self._menu_animation_id: str | None = None
         self._menu_close_callback: Callable[[], None] | None = None
         self._arrow_angle = math.pi
-        self._subtitle = subtitle or self._default_subtitle()
+        self._subtitle = subtitle
         self._build()
 
     # ------------------------------------------------------------------ #
@@ -92,8 +94,6 @@ class Sidebar(ctk.CTkFrame):
     def _default_subtitle(self) -> str:
         """'Desa X · TA 2026' — jatuh ke teks generik bila belum diatur."""
         try:
-            from services import settings_service
-
             name = settings_service.get_settings(self.session).village_name
         except Exception:
             name = ""
@@ -104,16 +104,10 @@ class Sidebar(ctk.CTkFrame):
         brand = ctk.CTkFrame(self, fg_color="transparent", height=0)
         brand.pack(fill="x", padx=16, pady=(16, 12))
 
-        ctk.CTkLabel(
-            brand,
-            image=create_emblem_image((40, 40)),
-            text="",
-            width=40,
-            height=40,
-        ).pack(side="left", padx=(0, 10))
+        self.emblem = ctk.CTkLabel(brand, text="", width=40, height=40)
 
         text_box = ctk.CTkFrame(brand, fg_color="transparent", height=0)
-        text_box.pack(side="left", fill="x")
+        text_box.pack(side="left", fill="x", expand=True)
 
         ctk.CTkLabel(
             text_box,
@@ -122,18 +116,33 @@ class Sidebar(ctk.CTkFrame):
             text_color=COLORS["white"],
             anchor="w",
         ).pack(anchor="w")
-        ctk.CTkLabel(
+        self.subtitle_label = ctk.CTkLabel(
             text_box,
-            text=self._subtitle,
+            text="",
             font=FONTS["tiny"],
             text_color=COLORS["primary_soft_text"],
-            anchor="w",
-        ).pack(anchor="w")
+            anchor="w", justify="left",
+        )
+        self.subtitle_label.pack(anchor="w")
+        self.refresh_brand()
 
         # Pembatas di bawah brand
         ctk.CTkFrame(
             self, height=1, fg_color=COLORS["primary_active"]
         ).pack(fill="x", padx=16, pady=(0, 10))
+
+    def refresh_brand(self) -> None:
+        logo, source, warning = settings_service.get_logo(self.session)
+        self.emblem.pack_forget()
+        if logo.sidebar:
+            self.emblem.configure(image=ctk.CTkImage(
+                render_logo(source, logo, 100), size=(40, 40)))
+            self.emblem.pack(side="left", before=self.subtitle_label.master, padx=(0, 10))
+        self.subtitle_label.configure(text=self._subtitle or self._default_subtitle(),
+                                      wraplength=144 if logo.sidebar else 194)
+        if warning:
+            from components.notification import show_toast
+            show_toast(self.winfo_toplevel(), warning, "warning")
 
     # ------------------------------------------------------------------ #
     # Menu

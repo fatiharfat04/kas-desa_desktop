@@ -331,6 +331,49 @@ def test_export_excel_creates_readable_file(env):
     assert any("Toko Uji" in v for v in values)
 
 
+def test_long_report_text_wraps_in_pdf_and_excel(env):
+    from openpyxl import load_workbook
+    from pypdf import PdfReader
+
+    from services import export_service, report_service, transaction_service
+
+    sess = env["admin"]
+    description = (
+        "Pengadaan material kegiatan pembangunan jalan desa dari pemasok lokal "
+        "dengan pemeriksaan dan persetujuan bendahara"
+    )
+    transaction_service.create_transaction(
+        sess,
+        {
+            "transaction_date": dt.date.today(),
+            "category_id": _cat_id(sess, "Dana Desa", "INCOME"),
+            "source_or_recipient": "Pemerintah Desa",
+            "amount": 100_000,
+            "description": description,
+            "receipt_number": "BUKTI-PANJANG-001",
+        },
+        "INCOME",
+    )
+    today = dt.date.today()
+    report = report_service.build_report(sess, "income", today, today)
+
+    pdf_path = export_service.export_pdf(
+        sess, report, env["tmp"] / "laporan-panjang.pdf"
+    )
+    extracted = " ".join(
+        PdfReader(pdf_path).pages[0].extract_text().split()
+    )
+    assert description in extracted
+    assert "BUKTI-PANJANG-001" in extracted
+
+    excel_path = export_service.export_excel(
+        sess, report, env["tmp"] / "laporan-panjang.xlsx"
+    )
+    worksheet = load_workbook(excel_path).active
+    assert worksheet["E8"].value == description
+    assert worksheet["E8"].alignment.wrap_text is True
+
+
 def test_export_audited(env):
     from database.connection import session_scope
     from database.models import AuditLog
@@ -357,3 +400,72 @@ def test_bendahara_can_export(env):
     )
     path = export_service.export_pdf(bend, report, env["tmp"] / "bend.pdf")
     assert path.exists()
+
+
+def test_dashboard_expense_categories_stay_in_sync(env):
+    from services import dashboard_service, transaction_service
+
+    sess = env["admin"]
+    today = dt.date.today()
+    first = _add_expense(sess, 120_000, date=today)
+    second = _add_expense(
+        sess, 80_000, date=today, name="Belanja Modal"
+    )
+
+    data = dashboard_service.get_dashboard_data(sess, today, today)
+    categories = {
+        row["name"]: (row["total"], row["count"])
+        for row in data["expense_by_category"]
+    }
+    assert categories["Operasional Desa"] == (120_000, 1)
+    assert categories["Belanja Modal"] == (80_000, 1)
+
+    transaction_service.void_transaction(sess, first.id)
+    refreshed = dashboard_service.get_dashboard_data(sess, today, today)
+    assert refreshed["expense_by_category"] == [
+        {"name": "Belanja Modal", "total": 80_000, "count": 1}
+    ]
+
+
+def test_dashboard_category_chart_replaces_stale_empty_state(env):
+    import customtkinter as ctk
+
+    from services import transaction_service
+    from views.dashboard_view import DashboardView
+
+    app = ctk.CTk()
+    try:
+        app.geometry("1366x768")
+        dashboard = DashboardView(app, env["admin"])
+        dashboard.pack(fill="both", expand=True)
+        app.update()
+        dashboard.refresh()
+
+        assert any(
+            isinstance(widget, ctk.CTkLabel)
+            and widget.cget("text") == "Belum ada data pengeluaran."
+            for widget in dashboard.frame_chart_category.winfo_children()
+        )
+
+        expense = _add_expense(env["admin"], 75_000)
+        dashboard.refresh()
+        assert dashboard._expense_cats == [
+            {"name": "Operasional Desa", "total": 75_000, "count": 1}
+        ]
+        assert not any(
+            isinstance(widget, ctk.CTkLabel)
+            and widget.cget("text") == "Belum ada data pengeluaran."
+            for widget in dashboard.frame_chart_category.winfo_children()
+        )
+
+        transaction_service.void_transaction(env["admin"], expense.id)
+        dashboard.refresh()
+        empty_labels = [
+            widget
+            for widget in dashboard.frame_chart_category.winfo_children()
+            if isinstance(widget, ctk.CTkLabel)
+            and widget.cget("text") == "Belum ada data pengeluaran."
+        ]
+        assert len(empty_labels) == 1
+    finally:
+        app.destroy()

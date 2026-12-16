@@ -232,6 +232,28 @@ def test_expense_within_balance_ok(env):
     assert tx.id is not None
 
 
+def test_income_is_available_for_expenses_beyond_starting_balance(env):
+    from core.exceptions import InsufficientBalanceError
+    from services import balance_service, settings_service, transaction_service
+
+    sess = env["admin"]
+    settings_service.update_settings(sess, starting_balance=50_000)
+
+    income = _tx(amount=300_000)
+    income["category_id"] = _cat_id(sess, "Dana Desa", "INCOME")
+    transaction_service.create_transaction(sess, income, "INCOME")
+
+    expense = _tx(tx_type="EXPENSE", amount=200_000)
+    expense["category_id"] = _cat_id(sess, "Operasional Desa", "EXPENSE")
+    transaction_service.create_transaction(sess, expense, "EXPENSE")
+
+    assert balance_service.get_summary(sess).balance == 150_000
+
+    expense["amount"] = 150_001
+    with pytest.raises(InsufficientBalanceError):
+        transaction_service.create_transaction(sess, expense, "EXPENSE")
+
+
 def test_voided_expense_frees_balance(env):
     """VOID pengeluaran → saldo tersedia kembali."""
     from services import settings_service, transaction_service

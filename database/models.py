@@ -23,6 +23,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
+    LargeBinary,
     String,
     UniqueConstraint,
 )
@@ -203,6 +204,8 @@ class VillageSettings(Base):
     province: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     address: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     starting_balance: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    logo_options: Mapped[Optional[str]] = mapped_column(String(255))
+    logo_image: Mapped[Optional[bytes]] = mapped_column(LargeBinary, deferred=True)
     updated_at: Mapped[dt.datetime] = mapped_column(
         DateTime, nullable=False, default=_now, onupdate=_now
     )
@@ -245,4 +248,4 @@ class AppMeta(Base):
     value: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
 
 
-SCHEMA_VERSION = "1"
+SCHEMA_VERSION = "2"

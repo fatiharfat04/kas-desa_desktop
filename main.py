@@ -30,12 +30,8 @@ def bootstrap() -> None:
     logger.info("Database: %s", get_database_path())
 
     from database.initialization import initialize_database
-    from database.migrations import run_migrations
 
     initialize_database()
-    applied = run_migrations()
-    if applied:
-        logger.info("Migrasi dijalankan: %s", applied)
 
 
 def _smoke_test() -> int:
@@ -82,6 +78,13 @@ def _smoke_test() -> int:
         import openpyxl  # noqa: F401
         import reportlab  # noqa: F401
         import sqlalchemy  # noqa: F401
+        from tkinterdnd2 import TkinterDnD  # noqa: F401
+        from utils.logo import SAMPLES, Logo, render_logo
+
+        for key in SAMPLES:
+            logo = Logo(source=key)
+            if not render_logo(logo.image(), logo, 64).getbbox():
+                raise RuntimeError(f"Lambang {key} kosong")
 
         logger.info(
             "SMOKE TEST OK — %d modul dimuat, v%s",

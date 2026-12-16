@@ -34,7 +34,7 @@ muncul untuk membuat akun **Admin** pertama:
 | Pengguna | Tambah/ubah/nonaktifkan akun | ✓ | ✗ |
 | Audit Log | Riwayat aktivitas sistem | ✓ | ✗ |
 | Backup & Restore | Salin & pulihkan database | ✓ | ✗ |
-| Pengaturan Desa | Identitas desa & saldo awal | ✓ | lihat saja |
+| Pengaturan Desa | Identitas desa, saldo awal dan logo | ✓ | lihat saja |
 
 Menu yang tidak berhak Anda buka tidak ditampilkan — dan sistem tetap
 menolaknya di sisi server (bukan sekadar disembunyikan).
@@ -176,6 +176,29 @@ Ringkas — detail lengkap di `DATABASE_BACKUP_RESTORE.md`:
 Identitas: **Nama Desa, Kecamatan, Kabupaten, Provinsi, Alamat, Saldo
 Awal Kas**. Identitas ini menjadi kepala laporan PDF/Excel. Setiap
 perubahan tercatat di Audit Log.
+
+### Pengaturan Logo Desa
+
+1. Buka **Pengaturan** lalu gulir ke bawah catatan Audit Log. Admin dapat
+   mengelola logo langsung tanpa membuka formulir identitas.
+2. Klik **Unggah Logo** atau area unggah. Saat area mendapat fokus,
+   tekan Enter atau Spasi. Jika petunjuk seret dan lepas terlihat, Anda
+   juga bisa menyeret satu berkas dari File Explorer.
+3. Pilih PNG, JPG/JPEG, WEBP, atau SVG statis hingga 2 MB. Batas raster
+   adalah 8192 piksel per sisi dan 16 megapiksel. Gunakan SVG tanpa
+   skrip, sumber eksternal, atau gambar tertanam. Tiga contoh tersedia
+   sebagai pilihan ilustrasi.
+4. Atur bingkai, latar, skala 50–150% dan lokasi tampilan. Periksa
+   pratinjau lalu klik **Simpan Logo**. Perubahan berlaku pada bilah
+   samping dan ekspor PDF/Excel berikutnya sesuai lokasi yang dicentang.
+   Kosongkan kedua centang untuk menyimpan logo tanpa menampilkannya.
+
+Draf tetap ada saat Anda berpindah menu dalam sesi yang sama. Menutup
+aplikasi atau keluar akun membuang draf. Salinan logo yang disimpan
+ada di database desa dan ikut dalam Backup & Restore. Berkas asli
+boleh dipindahkan. **Hapus Logo** mengembalikan gambar dan gaya bawaan,
+membuang draf, dan mempertahankan pilihan lokasi terakhir yang disimpan.
+Audit Log mencatat penyimpanan dan pengembalian logo ke bawaan.
 
 > **Penting — syarat fitur Transaksi (Pemasukan & Pengeluaran).** Saat
 > aplikasi dipakai pertama kali, menu **Transaksi** **dinonaktifkan**

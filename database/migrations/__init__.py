@@ -38,9 +38,17 @@ def migrate_to_v1() -> None:
     return None
 
 
+def migrate_logo() -> None:
+    for name, kind in (("logo_options", "VARCHAR(255)"), ("logo_image", "BLOB")):
+        if not _column_exists("village_settings", name):
+            with session_scope() as db:
+                db.execute(text(f"ALTER TABLE village_settings ADD COLUMN {name} {kind}"))
+
+
 # Registry: nomor versi TARGET → fungsi migrasi dari versi sebelumnya.
 MIGRATIONS: dict[int, callable] = {
     1: migrate_to_v1,
+    2: migrate_logo,
 }
 
 

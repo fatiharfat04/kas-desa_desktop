@@ -15,7 +15,7 @@ import datetime as dt
 import logging
 from typing import Sequence
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import joinedload
 
 from core import permissions as perms
@@ -95,11 +95,17 @@ def _current_balance(db, exclude_tx_id: int | None = None) -> int:
     starting = int(row.starting_balance) if row and row.starting_balance else 0
 
     income_expr = func.coalesce(
-        func.sum((Transaction.transaction_type == TX_INCOME) * Transaction.amount),
+        func.sum(case(
+            (Transaction.transaction_type == TX_INCOME, Transaction.amount),
+            else_=0,
+        )),
         0,
     )
     expense_expr = func.coalesce(
-        func.sum((Transaction.transaction_type == TX_EXPENSE) * Transaction.amount),
+        func.sum(case(
+            (Transaction.transaction_type == TX_EXPENSE, Transaction.amount),
+            else_=0,
+        )),
         0,
     )
     stmt = select(income_expr, expense_expr).where(

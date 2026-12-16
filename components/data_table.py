@@ -7,10 +7,11 @@ format kolom opsional (rupiah/tanggal), pagination opsional.
 
 from __future__ import annotations
 
+from tkinter import font as tkfont
+from tkinter import ttk
 from typing import Callable, Sequence
 
 import customtkinter as ctk
-from tkinter import ttk
 
 from theme import COLORS, FONTS, LAYOUT
 
@@ -25,6 +26,7 @@ class DataTable(ctk.CTkFrame):
         on_double_click: Callable | None = None,
         empty_text: str = "Belum ada data",
         height: int = 12,
+        auto_size_columns: bool = False,
         **kwargs,
     ):
         """columns: list of dict {id, title, width, anchor}"""
@@ -35,6 +37,7 @@ class DataTable(ctk.CTkFrame):
         self.on_double_click = on_double_click
         self.empty_text = empty_text
         self._rows: list = []
+        self._auto_size_columns = auto_size_columns
 
         # Responsif: jumlah baris tabel menyesuaikan tinggi ruang tersedia
         self._fit_rows = height
@@ -89,6 +92,13 @@ class DataTable(ctk.CTkFrame):
 
         self.tree.pack(side="left", fill="both", expand=True)
         vsb.pack(side="right", fill="y")
+        self._horizontal_scrollbar = None
+        if auto_size_columns:
+            self._horizontal_scrollbar = ttk.Scrollbar(
+                self, orient="horizontal", command=self.tree.xview
+            )
+            self.tree.configure(xscrollcommand=self._horizontal_scrollbar.set)
+            self._horizontal_scrollbar.pack(side="bottom", fill="x")
 
         if on_select:
             self.tree.bind("<<TreeviewSelect>>", self._handle_select)
@@ -140,6 +150,8 @@ class DataTable(ctk.CTkFrame):
         self.tree.delete(*self.tree.get_children())
         self._rows = list(rows)
         self._item_ids = list(item_ids) if item_ids else list(range(len(rows)))
+        if self._auto_size_columns:
+            self._fit_column_widths(self._rows)
 
         for idx, row in enumerate(rows):
             self.tree.insert(
@@ -155,6 +167,30 @@ class DataTable(ctk.CTkFrame):
             self._empty_label.place(relx=0.5, rely=0.5, anchor="center")
         else:
             self._empty_label.place_forget()
+
+    def _fit_column_widths(self, rows: Sequence[Sequence]) -> None:
+        style = ttk.Style(self)
+        body_font = tkfont.Font(
+            self, font=style.lookup("KasDesa.Treeview", "font")
+        )
+        heading_font = tkfont.Font(
+            self, font=style.lookup("KasDesa.Treeview.Heading", "font")
+        )
+        for index, column in enumerate(self.columns):
+            title_width = heading_font.measure(str(column["title"]))
+            value_width = max(
+                (
+                    body_font.measure(str(row[index]))
+                    for row in rows
+                    if index < len(row)
+                ),
+                default=0,
+            )
+            self.tree.column(
+                column["id"],
+                width=max(72, title_width, value_width) + 24,
+                stretch=False,
+            )
 
     def selected_index(self) -> int | None:
         sel = self.tree.selection()
