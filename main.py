@@ -127,6 +127,15 @@ def run() -> int:
     app = ctk.CTk()
     app.geometry(login_size)
 
+    # Set the Windows window/taskbar icon in both source and PyInstaller builds.
+    # PyInstaller extracts bundled root-level data under sys._MEIPASS.
+    icon_path = Path(getattr(sys, "_MEIPASS", ROOT)) / "favicon.ico"
+    if icon_path.is_file():
+        try:
+            app.iconbitmap(str(icon_path))
+        except Exception:
+            logger.exception("Gagal menerapkan ikon aplikasi: %s", icon_path)
+
     def on_login_success(session: Session) -> None:
         """Panggil MainView setelah login (Phase 6)."""
         logger.info("Membuka MainView untuk %s", session.username)
