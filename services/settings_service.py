@@ -8,16 +8,21 @@ services/settings_service.py — Pengaturan identitas desa & saldo awal.
 
 from __future__ import annotations
 
+import json
 import logging
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+
+from PIL import Image
+from sqlalchemy.exc import SQLAlchemyError
 
 from core import permissions as perms
 from core.auth import Session as AuthSession
 from core.auth import require_session
-from core.exceptions import ValidationError
+from core.exceptions import DatabaseError, ValidationError
 from database.connection import session_scope
 from database.models import VillageSettings
 from services import audit_service
+from utils.logo import BACKGROUNDS, FORMATS, FRAMES, SAMPLES, Logo
 
 logger = logging.getLogger("kasdesa.settings_service")
 
@@ -102,6 +107,59 @@ def get_settings(sess: AuthSession | None = None) -> SettingsData:
             address=row.address,
             starting_balance=row.starting_balance or 0,
         )
+
+
+def _read_logo(row: VillageSettings) -> tuple[Logo, Image.Image, str]:
+    options = {}
+    try:
+        options = json.loads(row.logo_options or "{}")
+        logo = Logo(**options, data=row.logo_image)
+        return logo, logo.image(), ""
+    except (TypeError, ValueError, OSError, ValidationError):
+        warning = "Logo tersimpan tidak dapat dibaca. Lambang bawaan digunakan."
+        logger.warning(warning)
+        if not isinstance(options, dict):
+            options = {}
+        logo = Logo(sidebar=options.get("sidebar") is not False,
+                    report=options.get("report") is not False)
+        return logo, logo.image(), warning
+
+
+def get_logo(sess: AuthSession | None) -> tuple[Logo, Image.Image, str]:
+    _require_view(sess)
+    with session_scope() as db:
+        return _read_logo(db.get(VillageSettings, 1))
+
+
+def save_logo(sess: AuthSession | None, draft: Logo | None) -> Logo:
+    """None memulihkan bawaan dengan lokasi terakhir dari DB, terlepas dari draf."""
+    actor = _require_manage(sess)
+    try:
+        with session_scope() as db:
+            row = db.get(VillageSettings, 1)
+            saved, _, warning = _read_logo(row)
+            logo = saved.reset() if draft is None else draft
+            logo.image()
+            if logo == saved and not warning:
+                return saved
+            options = asdict(logo)
+            row.logo_image = options.pop("data")
+            row.logo_options = json.dumps(options)
+            source = SAMPLES.get(logo.source) or f"unggahan {FORMATS[logo.source]}"
+            places = ", ".join(name for name, enabled in (
+                ("bilah samping", logo.sidebar), ("kop laporan", logo.report)
+            ) if enabled) or "disembunyikan"
+            audit_service.log_action(
+                db, user_id=actor.user_id, entity_type="VillageSettings", entity_id=row.id,
+                action=(audit_service.ACTION_RESET_LOGO if draft is None
+                        else audit_service.ACTION_UPDATE_LOGO),
+                description=(f"Logo {row.village_name or 'desa'} → {source}, "
+                             f"{FRAMES[logo.frame]}, {BACKGROUNDS[logo.background]}, "
+                             f"{logo.scale}%, {places}."),
+            )
+            return logo
+    except SQLAlchemyError as exc:
+        raise DatabaseError() from exc
 
 
 def update_settings(

@@ -56,6 +56,25 @@ secara berurutan pada database sementara:
 13. Bendahara ditolak dari semua fungsi Admin ·
 14. Tutup/buka aplikasi tanpa kehilangan data.
 
+### Pengaturan Logo Desa
+
+Jalankan `.venv\Scripts\python.exe -m pytest -q tests/test_logo.py`.
+Tes menggunakan database sementara, berkas gambar buatan, dan cadangan
+skema lama. Pengujian ekspor membuka kembali PDF dengan pypdf dan Excel
+dengan OpenPyXL untuk semua jenis laporan dan kombinasi lokasi logo.
+
+Tes interaksi memasang pengganti dialog berkas dan konfirmasi agar bisa
+berjalan otomatis. Pada Windows dengan TkDND aktif, tes mengirim event
+melalui penangan Tcl. Uji manual berikut melengkapi cakupan tersebut.
+
+- [ ] Gulir **Pengaturan Desa** hingga kartu logo terlihat. Coba tombol
+      unggah, Enter, Spasi dan pembatalan dialog Windows.
+- [ ] Seret satu gambar dari File Explorer ke area unggah, lalu coba
+      beberapa gambar sekaligus. Pastikan draf valid terakhir tetap ada.
+- [ ] Simpan logo dan buka kembali aplikasi setelah memindahkan gambar
+      sumber. Bandingkan kedua pratinjau dengan bilah samping dan hasil
+      cetak PDF/Excel. Periksa tata letak pada skala 100% dan 125%.
+
 ## 4. Uji Manual GUI
 
 Checklist bila melakukan uji interaktif (gunakan database sementara:

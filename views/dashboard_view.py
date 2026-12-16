@@ -158,6 +158,9 @@ class DashboardView(ctk.CTkFrame):
         charts.grid_columnconfigure(0, weight=3)
         charts.grid_columnconfigure(1, weight=2)
         charts.grid_rowconfigure(0, minsize=CHART_HEIGHT)
+        self._chart_title_labels: dict[
+            ctk.CTkFrame, ctk.CTkLabel
+        ] = {}
 
         self.frame_chart_monthly = self._chart_panel(
             charts, "Pemasukan vs Pengeluaran (Bulanan)"
@@ -265,10 +268,12 @@ class DashboardView(ctk.CTkFrame):
         """Panel grafik berkartu dengan tinggi tetap agar tata letak stabil."""
         card = panel(parent, height=CHART_HEIGHT)
         card.pack_propagate(False)
-        ctk.CTkLabel(
+        title_label = ctk.CTkLabel(
             card, text=title,
             font=FONTS["h3"], text_color=COLORS["text"],
-        ).pack(anchor="w", padx=16, pady=(12, 4))
+        )
+        title_label.pack(anchor="w", padx=16, pady=(12, 4))
+        self._chart_title_labels[card] = title_label
         return card
 
     def _on_chart_resize(self, event, name: str) -> None:
@@ -379,8 +384,9 @@ class DashboardView(ctk.CTkFrame):
         self._draw_category_chart()
 
     def _clear_panel(self, panel_widget) -> None:
+        title_label = self._chart_title_labels[panel_widget]
         for w in panel_widget.winfo_children():
-            if not isinstance(w, ctk.CTkLabel):
+            if w is not title_label:
                 w.destroy()
 
     def _draw_monthly_chart(self) -> None:

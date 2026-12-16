@@ -189,6 +189,8 @@ class MainView:
             return SettingsView(
                 self.content, self.session,
                 on_settings_changed=self.refresh_gate,
+                on_logo_changed=self.sidebar.refresh_brand,
+                scroll_area=self.topbar.master,
             )
         raise ValueError(f"Halaman tidak dikenal: {key}")
 
@@ -220,6 +222,7 @@ class MainView:
         was_gated = self._gated
         self._gated = not settings_service.is_onboarding_complete()
         self.sidebar.set_gated(self._gated)
+        self.sidebar.refresh_brand()
 
         if was_gated and not self._gated:
             from components.notification import show_toast

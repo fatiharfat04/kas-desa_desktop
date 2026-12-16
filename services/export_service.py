@@ -16,13 +16,17 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+from io import BytesIO
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 from core import permissions as perms
 from core.auth import Session as AuthSession
 from core.auth import require_session
 from core.exceptions import AppError, DatabaseError
 from services.report_service import ReportResult
+from services.settings_service import get_logo
+from utils.logo import render_logo
 from utils.currency import format_rupiah
 from utils.date_format import format_date_id
 from utils.paths import get_export_dir
@@ -34,6 +38,16 @@ def _require(sess: AuthSession | None) -> AuthSession:
     sess = sess or require_session()
     perms.require(sess, perms.PERM_REPORT_EXPORT)
     return sess
+
+
+def _report_logo(actor: AuthSession) -> BytesIO | None:
+    logo, source, _ = get_logo(actor)
+    if not logo.report:
+        return None
+    stream = BytesIO()
+    render_logo(source, logo, 320).save(stream, "PNG")
+    stream.seek(0)
+    return stream
 
 
 def default_export_path(report: ReportResult, ext: str) -> Path:
@@ -57,6 +71,7 @@ def export_pdf(sess: AuthSession | None, report: ReportResult,
         from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
         from reportlab.lib.units import mm
         from reportlab.platypus import (
+            Image,
             Paragraph,
             SimpleDocTemplate,
             Spacer,
@@ -93,6 +108,20 @@ def export_pdf(sess: AuthSession | None, report: ReportResult,
         body_style = ParagraphStyle(
             "Body", parent=styles["Normal"], fontSize=9,
         )
+        cell_styles = {
+            column["key"]: ParagraphStyle(
+                f"TableCell{index}",
+                parent=body_style,
+                fontSize=8,
+                leading=10,
+                alignment={"left": 0, "center": 1, "right": 2}.get(
+                    column.get("align"), 0
+                ),
+                wordWrap="CJK",
+                splitLongWords=1,
+            )
+            for index, column in enumerate(report.columns)
+        }
         small_style = ParagraphStyle(
             "Small", parent=styles["Normal"], fontSize=8,
             textColor=colors.HexColor("#64748B"),
@@ -108,18 +137,21 @@ def export_pdf(sess: AuthSession | None, report: ReportResult,
         if addr:
             village_lines.append(addr)
 
-        header = Table(
-            [[Paragraph("<br/>".join(village_lines), body_style),
-              Paragraph(f"<b>{report.title}</b><br/>"
-                        f"Periode: {report.start:%d/%m/%Y} – "
-                        f"{report.end:%d/%m/%Y}<br/>"
-                        f"Dicetak: {report.generated_at:%d/%m/%Y %H:%M}",
-                        sub_style)]],
-            colWidths=[130 * mm, 130 * mm],
-        )
+        logo = _report_logo(actor)
+        cells = [
+            Paragraph("<br/>".join(map(escape, village_lines)), body_style),
+            Paragraph(f"<b>{escape(report.title)}</b><br/>"
+                      f"Periode: {report.start:%d/%m/%Y} – "
+                      f"{report.end:%d/%m/%Y}<br/>"
+                      f"Dicetak: {report.generated_at:%d/%m/%Y %H:%M}", sub_style),
+        ]
+        widths = [130 * mm, 130 * mm]
+        if logo:
+            cells.insert(0, Image(logo, width=15 * mm, height=15 * mm, mask="auto"))
+            widths[:1] = [20 * mm, 110 * mm]
+        header = Table([cells], colWidths=widths)
         header.setStyle(TableStyle([
-            ("VALIGN", (0, 0), (-1, -1), "TOP"),
-            ("ALIGN", (1, 0), (1, 0), "RIGHT"),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
             ("LINEBELOW", (0, 0), (-1, -1), 1, colors.HexColor("#14532D")),
             ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
         ]))
@@ -142,7 +174,13 @@ def export_pdf(sess: AuthSession | None, report: ReportResult,
 
         data = [col_titles]
         for row in report.rows:
-            data.append([cell_value(row, k) for k in col_keys])
+            data.append([
+                Paragraph(
+                    escape(cell_value(row, key)).replace("\n", "<br/>"),
+                    cell_styles[key],
+                )
+                for key in col_keys
+            ])
 
         # Footer total
         if report.totals:
@@ -178,7 +216,7 @@ def export_pdf(sess: AuthSession | None, report: ReportResult,
             ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
             ("FONTSIZE", (0, 0), (-1, -1), 8),
             ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#E2E8F0")),
-            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
             ("TOPPADDING", (0, 0), (-1, -1), 4),
             ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
             ("ROWBACKGROUNDS", (0, 1), (-1, -1),
@@ -272,6 +310,7 @@ def export_excel(sess: AuthSession | None, report: ReportResult,
 
     try:
         from openpyxl import Workbook
+        from openpyxl.drawing.image import Image
         from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
         from openpyxl.utils import get_column_letter
     except ImportError as exc:  # pragma: no cover
@@ -297,8 +336,15 @@ def export_excel(sess: AuthSession | None, report: ReportResult,
         rp_format = '"Rp" #,##0'
 
         # Judul & identitas
-        ws["A1"] = report.village.get("village_name") or "(Nama desa)"
-        ws["A1"].font = title_font
+        logo = _report_logo(actor)
+        start = 1
+        if logo:
+            emblem = Image(logo)
+            emblem.width = emblem.height = 52
+            ws.add_image(emblem, "A1")
+            start = 2
+        name = ws.cell(1, start, report.village.get("village_name") or "(Nama desa)")
+        name.font = title_font
         addr = ", ".join(p for p in [
             report.village.get("address"),
             report.village.get("subdistrict"),
@@ -306,7 +352,7 @@ def export_excel(sess: AuthSession | None, report: ReportResult,
             report.village.get("province"),
         ] if p)
         if addr:
-            ws["A2"] = addr
+            ws.cell(2, start, addr)
         ws["A3"] = report.title
         ws["A3"].font = bold_font
         ws["A4"] = f"Periode: {report.start:%d/%m/%Y} – {report.end:%d/%m/%Y}"
@@ -321,7 +367,9 @@ def export_excel(sess: AuthSession | None, report: ReportResult,
             cell.fill = header_fill
             cell.font = header_font
             cell.border = border
-            cell.alignment = Alignment(horizontal="center", vertical="center")
+            cell.alignment = Alignment(
+                horizontal="center", vertical="center", wrap_text=True
+            )
 
         MONEY_KEYS = {"amount", "income", "expense", "net", "running"}
         DATE_KEYS = {"date"}
@@ -345,6 +393,7 @@ def export_excel(sess: AuthSession | None, report: ReportResult,
                     cell.alignment = Alignment(horizontal="center")
                 else:
                     cell = ws.cell(row=r, column=idx, value=str(val))
+                    cell.alignment = Alignment(vertical="top", wrap_text=True)
                 cell.border = border
 
         # Baris total
@@ -394,6 +443,19 @@ def export_excel(sess: AuthSession | None, report: ReportResult,
             else:
                 width = max(len(str(title)) + 4, 14)
             ws.column_dimensions[letter].width = width
+
+        # Sisakan ruang gambar hanya ketika aktif, termasuk pada laporan dua kolom.
+        available = sum(ws.column_dimensions[get_column_letter(i)].width
+                        for i in range(start, len(col_keys) + 1))
+        for row in (1, 2):
+            ws.merge_cells(start_row=row, start_column=start,
+                           end_row=row, end_column=len(col_keys))
+            cell = ws.cell(row, start)
+            cell.alignment = Alignment(vertical="center", wrap_text=True)
+            line_height = 23 if row == 1 else 16
+            chars = max(1, int(available * (0.6 if row == 1 else 0.8)))
+            lines = 1 + len(str(cell.value or "")) // chars
+            ws.row_dimensions[row].height = min(409, max(21 if logo else 16, lines * line_height))
 
         ws.freeze_panes = ws.cell(row=header_row + 1, column=1)
         wb.save(path)

@@ -278,6 +278,7 @@ class ReportView(ctk.CTkFrame):
             old_table.destroy()
         self.table = DataTable(
             self._table_master, columns=columns, height=14,
+            auto_size_columns=True,
             empty_text="Tidak ada data pada periode ini.",
         )
         self.table.pack(fill="both", expand=True, padx=10, pady=10)

@@ -7,11 +7,13 @@ Perubahan tercatat di audit log.
 
 from __future__ import annotations
 
+import tkinter as tk
 from typing import Callable
 
 import customtkinter as ctk
 
 from components.form_dialog import FormDialog
+from components.logo_editor import LogoEditor
 from components.notification import show_toast
 from core import permissions as perms
 from core.auth import Session
@@ -26,10 +28,14 @@ logger = get_logger("settings_view")
 class SettingsView(ctk.CTkFrame):
     def __init__(self, parent, session: Session, *,
                  on_settings_changed: Callable[[], None] | None = None,
+                 on_logo_changed: Callable[[], None] | None = None,
+                 scroll_area: tk.Misc | None = None,
                  **kwargs):
         super().__init__(parent, fg_color="#F8FAFC", **kwargs)
         self.session = session
         self.on_settings_changed = on_settings_changed
+        self.on_logo_changed = on_logo_changed
+        self._scroll_area = scroll_area if scroll_area is not None else self
         self.can_edit = perms.has_permission(
             session, perms.PERM_SETTINGS_MANAGE
         )
@@ -45,7 +51,21 @@ class SettingsView(ctk.CTkFrame):
             logger.exception("Gagal memberi tahu perubahan pengaturan")
 
     def _build(self) -> None:
-        header = ctk.CTkFrame(self, fg_color="transparent")
+        self.canvas = tk.Canvas(self, bg="#F8FAFC", highlightthickness=0)
+        bar = ctk.CTkScrollbar(self, command=self.canvas.yview)
+        bar.pack(side="right", fill="y")
+        self.canvas.configure(yscrollcommand=bar.set, yscrollincrement=8)
+        self.canvas.pack(fill="both", expand=True)
+        body = ctk.CTkFrame(self.canvas, fg_color="#F8FAFC", corner_radius=0)
+        slot = self.canvas.create_window(0, 0, window=body, anchor="nw")
+        self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfigure(slot, width=e.width))
+        body.bind("<Configure>", lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
+        self._wheel_remainder = 0.0
+        self._wheel_id = self.winfo_toplevel().bind_all(
+            "<MouseWheel>", self._wheel, add="+"
+        )
+
+        header = ctk.CTkFrame(body, fg_color="transparent")
         header.pack(fill="x", padx=24, pady=(20, 8))
 
         ctk.CTkLabel(
@@ -62,7 +82,7 @@ class SettingsView(ctk.CTkFrame):
             ).pack(side="right")
 
         info = ctk.CTkLabel(
-            self,
+            body,
             text=("Identitas ini ditampilkan pada kepala laporan PDF/Excel. "
                   + ("Saldo awal hanya dapat diubah oleh Admin."
                      if not self.can_edit else
@@ -72,7 +92,7 @@ class SettingsView(ctk.CTkFrame):
         info.pack(fill="x", padx=26, pady=(0, 12))
 
         # Panel identitas
-        self.panel = ctk.CTkFrame(self, fg_color="#FFFFFF", corner_radius=10,
+        self.panel = ctk.CTkFrame(body, fg_color="#FFFFFF", corner_radius=10,
                                   border_width=1, border_color="#E2E8F0")
         self.panel.pack(fill="x", padx=24, pady=(0, 12))
         self.panel.grid_columnconfigure((0, 1), weight=1, uniform="f")
@@ -106,11 +126,49 @@ class SettingsView(ctk.CTkFrame):
 
         # Catatan
         ctk.CTkLabel(
-            self,
+            body,
             text="Perubahan pengaturan dan saldo awal tercatat di Audit Log "
                  "(termasuk siapa dan kapan mengubahnya).",
             font=ctk.CTkFont(size=12), text_color="#94A3B8", anchor="w",
         ).pack(fill="x", padx=26)
+
+        self.logo = LogoEditor(body, self.session, self.can_edit,
+                               self.on_logo_changed or self._notify_changed)
+        self.logo.pack(fill="x", padx=24, pady=(20, 28))
+
+    def _wheel(self, event):
+        if not self.winfo_ismapped() or not self._contains_pointer(event):
+            return
+
+        self._wheel_remainder -= event.delta * 3 / 120
+        units = int(self._wheel_remainder)
+        if units:
+            self._wheel_remainder -= units
+            self.canvas.yview_scroll(units, "units")
+        return "break"
+
+    def _contains_pointer(self, event) -> bool:
+        left, top = self._scroll_area.winfo_rootx(), self._scroll_area.winfo_rooty()
+        return (
+            left <= event.x_root < left + self._scroll_area.winfo_width()
+            and top <= event.y_root < top + self._scroll_area.winfo_height()
+        )
+
+    def destroy(self):
+        root = self.winfo_toplevel()
+        if self._wheel_id is not None:
+            binding_script = root.tk.call("bind", "all", "<MouseWheel>")
+            retained_scripts = [
+                line
+                for line in str(binding_script).splitlines()
+                if self._wheel_id not in line
+            ]
+            root.tk.call(
+                "bind", "all", "<MouseWheel>", "\n".join(retained_scripts)
+            )
+            root.deletecommand(self._wheel_id)
+            self._wheel_id = None
+        super().destroy()
 
     # ------------------------------------------------------------------ #
 
@@ -130,6 +188,7 @@ class SettingsView(ctk.CTkFrame):
         self._labels["address"].configure(text=s.address or "—")
         self._labels["starting_balance"].configure(
             text=format_rupiah(s.starting_balance))
+        self.logo.refresh(s)
 
     def _on_edit(self) -> None:
         try:

@@ -16,7 +16,7 @@ from pathlib import Path
 from sqlalchemy import select
 
 from database.connection import get_session_factory, init_engine, session_scope
-from database.models import SCHEMA_VERSION, AppMeta, Base, VillageSettings
+from database.models import AppMeta, Base, VillageSettings
 
 logger = logging.getLogger("kasdesa.database.init")
 
@@ -43,15 +43,6 @@ def set_meta(key: str, value: str) -> None:
             row.value = value
 
 
-def ensure_schema_version() -> str:
-    """Tulis/baca versi skema saat ini."""
-    version = get_meta("schema_version")
-    if version is None:
-        set_meta("schema_version", SCHEMA_VERSION)
-        return SCHEMA_VERSION
-    return version
-
-
 def ensure_village_settings() -> None:
     """Pastikan baris village_settings (id=1) selalu ada."""
     with session_scope() as session:
@@ -74,10 +65,12 @@ def initialize_database(db_path: Path | None = None) -> None:
 
     Aman dijalankan berulang (idempoten).
     """
+    from database.migrations import run_migrations
     from database.seeders import seed_roles_and_categories
 
     create_schema(db_path)
-    ensure_schema_version()
+    # Juga berlaku saat restore. Migrasikan sebelum ORM membaca kolom baru.
+    run_migrations()
     ensure_village_settings()
     seed_roles_and_categories()
     logger.info("Inisialisasi database selesai")
