@@ -10,7 +10,8 @@ __pycache__/
 .mypy_cache/
 
 # Build / PyInstaller
-
+dist/
+build/
 *.spec
 !KasDesa.spec
 
